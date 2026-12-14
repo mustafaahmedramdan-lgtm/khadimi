@@ -31,7 +31,7 @@ test('health endpoint', async () => {
   const data = await res.json();
   assert.equal(data.ok, true);
   assert.equal(data.phase, 6);
-  assert.equal(data.version, '1.4.0');
+  assert.equal(data.version, '1.5.0');
   assert.ok(data.providers.includes('gemini'));
 });
 
@@ -69,7 +69,7 @@ test('chat without key is an explicit demo, not an invented answer', async () =>
   assert.equal(status, 200);
   assert.equal(body.demo, true);
   assert.match(body.reply, /وضع توضيحي/);
-  assert.match(body.reply, /BYOK/);
+  assert.doesNotMatch(body.reply, /BYOK|API|مفتاح/);
 });
 
 test('chat rejects unknown provider and bad model', async () => {

@@ -357,7 +357,7 @@ test('data analysis endpoint and health/UI expose additions', async () => {
   assert.match(data.chart.svg, /<svg/);
 
   const health = await (await originalFetch(`${base}/api/health`)).json();
-  assert.equal(health.version, '1.4.0');
+  assert.equal(health.version, '1.5.0');
   assert.ok(health.features.responseModes.includes('long'));
   assert.match(health.features.streaming, /sse/);
   assert.match(health.features.backgroundJobs, /no-push-after-close/);

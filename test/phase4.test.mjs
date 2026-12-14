@@ -159,7 +159,7 @@ test('health reports phase 6 media and source configuration without secrets', as
   const res = await originalFetch(`${base}/api/health`);
   const data = await res.json();
   assert.equal(data.phase, 6);
-  assert.equal(data.version, '1.4.0');
+  assert.equal(data.version, '1.5.0');
   assert.deepEqual(data.media.imageGeneration, ['gemini', 'together']);
   assert.equal(data.religiousSources.quranFoundationConfigured, false);
   assert.equal(data.religiousSources.sunnahConfigured, false);
@@ -339,7 +339,7 @@ test('translation: MyMemory limited, quota error explicit, BYOK via mock', async
     text: 'نص', from: 'ar', to: 'en', mode: 'byok', provider: 'gemini', model: 'gemini-2.5-flash',
   });
   assert.equal(byokNoKey.status, 400);
-  assert.match(byokNoKey.data.error, /مفتاح/);
+  assert.match(byokNoKey.data.error, /مش جاهزة دلوقتي/);
 
   const byok = await post(base, '/api/media/translate', {
     text: 'نص عربي', from: 'ar', to: 'en', mode: 'byok',

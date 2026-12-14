@@ -388,7 +388,7 @@ test('health reports phase 6 capabilities', async () => {
   const res = await fetch(`${base}/api/health`);
   const data = await res.json();
   assert.equal(data.phase, 6);
-  assert.equal(data.version, '1.4.0');
+  assert.equal(data.version, '1.5.0');
   assert.deepEqual(data.fileImport, ['pdf', 'docx', 'xlsx', 'pptx']);
   assert.ok(data.fileExport.includes('docx'));
   assert.equal(typeof data.githubWriteConfigured, 'boolean');

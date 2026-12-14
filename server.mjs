@@ -24,6 +24,9 @@ import {
 import { streamChatProvider } from './lib/streaming.mjs';
 import { analyzeDataFile } from './lib/data-analysis.mjs';
 import { GoogleAuth } from './lib/google-auth.mjs';
+import {
+  serverKeyFor, configuredServerProviders, serverSelections, SERVER_DEFAULT_MODELS,
+} from './lib/server-keys.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -33,7 +36,7 @@ const MAX_EXPORT_BODY = 1024 * 1024;
 const MAX_MEDIA_BODY = 15 * 1024 * 1024; // base64 audio/image payloads, validated in lib/media.mjs
 const MAX_UPLOAD_BYTES = 6 * 1024 * 1024;
 const DEFAULT_RATE_LIMIT = 120;
-export const VERSION = '1.4.0';
+export const VERSION = '1.5.0';
 const USER_AGENT = `Khadimi/${VERSION} (general assistant; contact via operator)`;
 
 const MIME = {
@@ -164,6 +167,25 @@ async function callChatProvider(providerId, model, apiKey, system, messages) {
 function validModelName(model) {
   return /^[A-Za-z0-9][A-Za-z0-9._\-/:]*$/.test(model) && !model.includes('..') && !model.includes('//');
 }
+function envOf(accountCtx) { return accountCtx?.env || process.env; }
+function withServerKey(selection, accountCtx) {
+  if (selection.apiKey) return { ...selection, keySource: 'user' };
+  const apiKey = serverKeyFor(envOf(accountCtx), selection.providerId);
+  return { ...selection, apiKey, keySource: apiKey ? 'server' : '' };
+}
+/* Ordered chat attempts: chosen provider first (user key wins, else the
+ * server key), then the user's configured fallback, then every other
+ * server-configured provider once with its default model. A provider whose
+ * key is missing is simply skipped, so switching is automatic. */
+function chatAttempts(prepared, accountCtx) {
+  const attempts = [];
+  const seen = new Set();
+  for (const sel of [prepared.primary, prepared.fallback]) {
+    if (sel?.apiKey && !seen.has(sel.providerId)) { attempts.push(sel); seen.add(sel.providerId); }
+  }
+  for (const sel of serverSelections(envOf(accountCtx), seen)) attempts.push(sel);
+  return attempts;
+}
 function resolvePrimarySelection(body, accountCtx = null) {
   const providerId = String(body.provider || accountCtx?.user?.provider || 'gemini').toLowerCase();
   if (!PROVIDERS[providerId]) throw httpError(400, 'مزود غير مدعوم. المدعوم: Gemini وGroq وMistral وOpenRouter وTogether');
@@ -174,7 +196,7 @@ function resolvePrimarySelection(body, accountCtx = null) {
     apiKey = accountCtx.accounts.savedApiKeyFor(accountCtx.user.id, providerId);
   }
   if (apiKey.length > 512) throw httpError(400, 'المفتاح أطول من المتوقع');
-  return { providerId, model, apiKey };
+  return withServerKey({ providerId, model, apiKey }, accountCtx);
 }
 function resolveFallbackSelection(body, accountCtx, primaryProviderId) {
   const fallbackBody = body.fallback && typeof body.fallback === 'object' && !Array.isArray(body.fallback)
@@ -190,7 +212,7 @@ function resolveFallbackSelection(body, accountCtx, primaryProviderId) {
   if (!apiKey && accountCtx?.accounts && accountCtx?.user) {
     apiKey = accountCtx.accounts.savedFallbackKeyFor(accountCtx.user.id, providerId);
   }
-  return { providerId, model, apiKey };
+  return withServerKey({ providerId, model, apiKey }, accountCtx);
 }
 function resolveAgentTemplate(body, accountCtx = null) {
   const agentTemplate = String(body.agentTemplate || accountCtx?.user?.agentTemplate || 'general');
@@ -270,101 +292,85 @@ function chatMeta(prepared, reply) {
 }
 async function handleChat(body, accountCtx = null) {
   const prepared = prepareChat(body, accountCtx);
-  const { providerId, model, apiKey } = prepared.primary;
   const { messages, responseMode, agentTemplate, system } = prepared;
-  const fallbackProviderId = prepared.fallback?.providerId || '';
-  const fallbackModel = prepared.fallback?.model || '';
-  const fallbackKey = prepared.fallback?.apiKey || '';
-  if (!apiKey) {
-    const reply = [
-      '## وضع توضيحي — لا يوجد مفتاح مزود',
-      '',
-      'لم أخترع إجابة، لأن المحادثة الذكية تحتاج مفتاحك الشخصي (BYOK).',
-      '',
-      '- افتح **الإعدادات** واختر الشركة والموديل والصق مفتاحك. المفتاح يقعد في جلسة متصفحك بس، إلا لو سجلت دخولك واخترت بنفسك تحفظه مشفر على الخادم.',
-      '- الأدوات متاحة الآن من غير مفتاح: البحث الأكاديمي، بحث الويب المحدود، قراءة رابط، تنفيذ كود، وقراءة GitHub العام.',
-      '',
-      `رسالتك الأخيرة كانت: «${truncate(messages[messages.length - 1].content, 300)}»`,
-    ].join('\n');
-    return { demo: true, provider: providerId, model, agentTemplate, reply, ...chatMeta(prepared, reply) };
-  }
-  try {
-    const reply = await callChatProvider(providerId, model, apiKey, system, messages);
+  const attempts = chatAttempts(prepared, accountCtx);
+  if (!attempts.length) {
+    const reply = '## وضع توضيحي\n\nمعلش، خادمي لسه مش جاهز للرد دلوقتي. جرّب تاني بعد شوية.';
     return {
-      demo: false, provider: providerId, model, responseMode, agentTemplate,
-      fallbackUsed: false, reply, ...chatMeta(prepared, reply),
+      demo: true, provider: prepared.primary.providerId, model: prepared.primary.model,
+      agentTemplate, reply, ...chatMeta(prepared, reply),
     };
-  } catch (primaryError) {
-    const status = primaryError.upstreamStatus || 0;
-    const canFallback = fallbackProviderId && fallbackModel && fallbackKey
-      && (status === 429 || (status >= 500 && status < 600));
-    if (!canFallback) throw primaryError;
+  }
+  let lastError = null;
+  for (let i = 0; i < attempts.length; i += 1) {
+    const sel = attempts[i];
     try {
-      const reply = await callChatProvider(fallbackProviderId, fallbackModel, fallbackKey, system, messages);
+      const reply = await callChatProvider(sel.providerId, sel.model, sel.apiKey, system, messages);
       return {
-        demo: false, provider: fallbackProviderId, model: fallbackModel, responseMode, agentTemplate,
-        fallbackUsed: true,
-        fallbackNote: `الشركة الأساسية (${providerId}) ردت بخطأ مؤقت (HTTP ${status})، فاستخدم خادمي شركتك البديلة (${fallbackProviderId}) مرة واحدة بمفتاحك.`,
+        demo: false, provider: sel.providerId, model: sel.model, responseMode, agentTemplate,
+        fallbackUsed: i > 0,
+        ...(i > 0 ? { fallbackNote: `اتبدّل النموذج تلقائيًا مرة واحدة إلى ${PROVIDERS[sel.providerId].label}.` } : {}),
         reply, ...chatMeta(prepared, reply),
       };
-    } catch (fallbackError) {
-      throw httpError(502, `الشركة الأساسية ردت بخطأ مؤقت (HTTP ${status})، والبديلة كمان ما نفعتش: ${redact(fallbackError.message, fallbackKey)}`);
+    } catch (e) {
+      lastError = e;
+      const status = e.upstreamStatus || 0;
+      const retryable = status === 429 || (status >= 500 && status < 600);
+      if (!retryable || i === attempts.length - 1) break;
     }
   }
+  throw lastError;
 }
 async function handleChatStream(body, accountCtx, emit, signal) {
   const prepared = prepareChat(body, accountCtx);
-  const { providerId, model, apiKey } = prepared.primary;
+  const attempts = chatAttempts(prepared, accountCtx);
+  const first = attempts[0] || prepared.primary;
   emit('meta', {
-    provider: providerId, model, responseMode: prepared.responseMode,
+    provider: first.providerId, model: first.model, responseMode: prepared.responseMode,
     agentTemplate: prepared.agentTemplate, memoryRefs: prepared.memoryRefs,
-    streaming: Boolean(apiKey),
+    streaming: Boolean(attempts.length),
   });
-  if (!apiKey) {
+  if (!attempts.length) {
     const data = await handleChat(body, accountCtx);
     emit('chunk', { text: data.reply });
-    emit('done', { ...data, streamed: false, chunks: 1, streamNote: 'لا يوجد مفتاح، فظهر الرد التوضيحي كاملًا مرة واحدة.' });
+    emit('done', { ...data, streamed: false, chunks: 1, streamNote: '' });
     return;
   }
-  const attempt = (selection) => streamChatProvider({
-    providerId: selection.providerId,
-    provider: PROVIDERS[selection.providerId],
-    model: selection.model,
-    apiKey: selection.apiKey,
-    system: prepared.system,
-    messages: prepared.messages,
-    signal,
-    onChunk: (text) => emit('chunk', { text }),
-  });
-  try {
-    const out = await attempt(prepared.primary);
-    emit('done', {
-      demo: false, provider: providerId, model, responseMode: prepared.responseMode,
-      agentTemplate: prepared.agentTemplate, fallbackUsed: false,
-      reply: out.reply, streamed: out.streamed, chunks: out.chunks,
-      streamNote: out.streamed ? '' : 'الشركة رجّعت الرد كاملًا مرة واحدة بدل البث، فعرضناه زي ما وصل.',
-      ...chatMeta(prepared, out.reply),
-    });
-  } catch (primaryError) {
-    const status = primaryError.upstreamStatus || 0;
-    const fallback = prepared.fallback;
-    const canFallback = fallback?.apiKey && !primaryError.aborted
-      && (status === 429 || (status >= 500 && status < 600));
-    if (!canFallback) throw primaryError;
-    emit('notice', {
-      message: `الشركة الأساسية (${providerId}) ردت بخطأ مؤقت (HTTP ${status}) قبل ما يظهر رد، فهنجرّب شركتك البديلة (${fallback.providerId}) مرة واحدة بمفتاحك.`,
-    });
-    const out = await attempt(fallback);
-    emit('done', {
-      demo: false, provider: fallback.providerId, model: fallback.model,
-      responseMode: prepared.responseMode, agentTemplate: prepared.agentTemplate,
-      fallbackUsed: true,
-      fallbackNote: `استخدم خادمي شركتك البديلة (${fallback.providerId}) مرة واحدة بمفتاحك بعد خطأ مؤقت من الأساسية.`,
-      reply: out.reply, streamed: out.streamed, chunks: out.chunks,
-      streamNote: out.streamed ? '' : 'الشركة البديلة رجّعت الرد كاملًا مرة واحدة بدل البث.',
-      ...chatMeta(prepared, out.reply),
-    });
+  let lastError = null;
+  for (let i = 0; i < attempts.length; i += 1) {
+    const sel = attempts[i];
+    let emitted = 0;
+    try {
+      const out = await streamChatProvider({
+        providerId: sel.providerId,
+        provider: PROVIDERS[sel.providerId],
+        model: sel.model,
+        apiKey: sel.apiKey,
+        system: prepared.system,
+        messages: prepared.messages,
+        signal,
+        onChunk: (text) => { emitted += 1; emit('chunk', { text }); },
+      });
+      emit('done', {
+        demo: false, provider: sel.providerId, model: sel.model,
+        responseMode: prepared.responseMode, agentTemplate: prepared.agentTemplate,
+        fallbackUsed: i > 0,
+        ...(i > 0 ? { fallbackNote: `اتبدّل النموذج تلقائيًا مرة واحدة إلى ${PROVIDERS[sel.providerId].label}.` } : {}),
+        reply: out.reply, streamed: out.streamed, chunks: out.chunks,
+        streamNote: out.streamed ? '' : 'الشركة رجّعت الرد كاملًا مرة واحدة بدل البث، فعرضناه زي ما وصل.',
+        ...chatMeta(prepared, out.reply),
+      });
+      return;
+    } catch (e) {
+      lastError = e;
+      const status = e.upstreamStatus || 0;
+      const retryable = !e.aborted && emitted === 0
+        && (status === 429 || (status >= 500 && status < 600));
+      if (!retryable || i === attempts.length - 1) break;
+      emit('notice', { message: `اتبدّل النموذج تلقائيًا إلى ${PROVIDERS[attempts[i + 1].providerId].label}.` });
+    }
   }
+  throw lastError;
 }
 
 /* ---------------- Academic search ---------------- */
@@ -802,9 +808,11 @@ async function handleTask(body, accountCtx = null) {
   if (!apiKey && accountCtx?.accounts && accountCtx?.user) {
     apiKey = accountCtx.accounts.savedApiKeyFor(accountCtx.user.id, providerId);
   }
-  const synthesize = apiKey
+  if (!apiKey) apiKey = serverKeyFor(envOf(accountCtx), providerId);
+  const canSynthesize = Boolean(apiKey) || configuredServerProviders(envOf(accountCtx)).length > 0;
+  const synthesize = canSynthesize
     ? async (goal, toolContext, verification) => handleChat({
-      provider: providerId, model: body.model || accountCtx?.user?.model, apiKey, profile: body.profile,
+      provider: providerId, model: body.model || accountCtx?.user?.model || SERVER_DEFAULT_MODELS[providerId] || 'gemini-2.5-pro', apiKey, fallback: body.fallback, profile: body.profile,
       responseMode: body.responseMode, agentTemplate: body.agentTemplate,
       messages: [{
         role: 'user',
@@ -853,7 +861,7 @@ async function handleDeepResearch(body, accountCtx = null) {
   const sources = collectSources(task.steps);
   const conflictNote = task.synthesized
     ? 'التوليف مقيد بنتائج الأدوات، واتطلب منه يعرض التعارض والمعلومات الناقصة صراحة. راجع الروابط بنفسك قبل الاعتماد النهائي.'
-    : 'من غير مفتاح BYOK ما عملناش توليف ولا تحليل تعارض بالموديل؛ اللي تحت نتائج الأدوات ومصادرها بس، وأي تعارض أو معلومة ناقصة محتاج مراجعة الروابط أو مفتاحك للتوليف المقيد بالمصادر.';
+    : 'ما عملناش توليف ولا تحليل تعارض بالموديل المرة دي؛ اللي تحت نتائج الأدوات ومصادرها بس، وأي تعارض أو معلومة ناقصة محتاج مراجعة الروابط.';
   const finalMarkdown = [
     task.finalMarkdown,
     '',
@@ -871,13 +879,16 @@ async function handleDeepResearch(body, accountCtx = null) {
 }
 async function handleCompareModels(body, accountCtx = null) {
   const question = requireString(body.question || body.prompt || '', 'السؤال اللي عايز تقارن إجابته', 4000);
-  const primary = resolvePrimarySelection(body, accountCtx);
+  let primary = resolvePrimarySelection(body, accountCtx);
   if (!primary.apiKey) {
-    throw httpError(400, 'المقارنة محتاجة مفتاح شركتك الأساسية الأول. افتح الإعدادات والصق مفتاحك، أو احفظه مشفر من حسابي.');
+    [primary] = serverSelections(envOf(accountCtx));
   }
-  const fallback = resolveFallbackSelection(body, accountCtx, primary.providerId);
-  if (!fallback || !fallback.apiKey) {
-    throw httpError(400, 'المقارنة محتاجة شركة بديلة مختلفة مضبوطة بمفتاحها. افتح الإعدادات واختار «الشركة البديلة» وموديلها ومفتاحها، أو احفظ مفتاحها مشفر من حسابي. مش هنستخدم حسابات أو مفاتيح مشتركة.');
+  let fallback = resolveFallbackSelection(body, accountCtx, primary?.providerId || '');
+  if (!fallback?.apiKey && primary) {
+    [fallback] = serverSelections(envOf(accountCtx), new Set([primary.providerId]));
+  }
+  if (!primary?.apiKey || !fallback?.apiKey) {
+    throw httpError(400, 'المقارنة مش جاهزة دلوقتي. جرّب تاني بعد شوية.');
   }
   const responseMode = String(body.responseMode || accountCtx?.user?.responseMode || 'detailed');
   if (!RESPONSE_MODE_INSTRUCTIONS[responseMode]) throw httpError(400, 'اختار وضع رد: مختصر أو مفصل أو دراسة.');
@@ -896,7 +907,7 @@ async function handleCompareModels(body, accountCtx = null) {
     question,
     agentTemplate,
     responseMode,
-    warning: 'المقارنة بعتت نفس السؤال للشركتين بالتوازي بمفاتيحك، فاستهلكت من حد الشركتين. استخدمها لما تحتاج تقارن فعلًا، ومش كطريقة للالتفاف على حدود أي شركة.',
+    warning: 'المقارنة بعتت نفس السؤال للموديلين بالتوازي، فاستهلكت من حد الشركتين.',
     primary: shape(primary, settled[0]),
     fallback: shape(fallback, settled[1]),
     followUps: followUpSuggestions({ question, reply: settled.map((x) => x.status === 'fulfilled' ? x.value : '').join('\n') }),
@@ -904,8 +915,8 @@ async function handleCompareModels(body, accountCtx = null) {
 }
 async function handleReviewReply(body, accountCtx = null) {
   const primary = resolvePrimarySelection(body, accountCtx);
-  if (!primary.apiKey) {
-    throw httpError(400, 'مراجعة الرد محتاجة مفتاحك الشخصي الأول. افتح الإعدادات والصق مفتاحك، أو احفظه مشفر من حسابي. من غير مفتاح مش هنخترع مراجعة.');
+  if (!primary.apiKey && !configuredServerProviders(envOf(accountCtx)).length) {
+    throw httpError(400, 'مراجعة الرد مش جاهزة دلوقتي. جرّب تاني بعد شوية.');
   }
   const prompt = buildReviewPrompt({ question: body.question, reply: body.reply });
   const data = await handleChat({
@@ -915,7 +926,7 @@ async function handleReviewReply(body, accountCtx = null) {
     apiKey: primary.apiKey,
     messages: [{ role: 'user', content: prompt }],
   }, accountCtx);
-  if (data.demo) throw httpError(400, 'مراجعة الرد محتاجة مفتاحك الشخصي الأول من الإعدادات.');
+  if (data.demo) throw httpError(400, 'مراجعة الرد مش جاهزة دلوقتي. جرّب تاني بعد شوية.');
   return {
     review: data.reply,
     provider: data.provider,
@@ -991,7 +1002,7 @@ async function handleDailySummary(body, accountCtx = null) {
   const primary = resolvePrimarySelection(body, accountCtx);
   let summary = '';
   let synthesisError = '';
-  if (primary.apiKey) {
+  if (primary.apiKey || configuredServerProviders(envOf(accountCtx)).length) {
     try {
       const data = await handleChat({
         ...body,
@@ -1004,13 +1015,13 @@ async function handleDailySummary(body, accountCtx = null) {
           content: [DAILY_SUMMARY_RULES, '', ...contextLines].join('\n'),
         }],
       }, accountCtx);
-      if (data.demo) synthesisError = 'لا يوجد مفتاح BYOK، فلم يتم توليف الملخص بالموديل.';
+      if (data.demo) synthesisError = 'الرد مش جاهز دلوقتي، فلم يتم توليف الملخص بالموديل.';
       else summary = data.reply;
     } catch (e) {
       synthesisError = `فشل توليف الملخص بالموديل: ${truncate(e.message, 300)}`;
     }
   } else {
-    synthesisError = 'لا يوجد مفتاح BYOK، فلم يتم توليف الملخص بالموديل.';
+    synthesisError = 'الرد مش جاهز دلوقتي، فلم يتم توليف الملخص بالموديل.';
   }
   const markdown = [
     '## ملخصك اليومي',
@@ -1040,25 +1051,36 @@ function resolveProviderKey(body, providerId, accountCtx) {
   if (!apiKey && accountCtx?.accounts && accountCtx?.user) {
     apiKey = accountCtx.accounts.savedApiKeyFor(accountCtx.user.id, providerId);
   }
+  if (!apiKey) apiKey = serverKeyFor(envOf(accountCtx), providerId);
   return apiKey;
 }
 async function handleMediaImage(body, accountCtx) {
-  const providerId = String(body.provider || accountCtx?.user?.provider || 'gemini').toLowerCase();
-  const provider = PROVIDERS[providerId];
-  if (!provider) throw httpError(400, 'الشركة المختارة مش مدعومة. اختار Gemini من الإعدادات وحط مفتاحه.');
+  let providerId = String(body.provider || accountCtx?.user?.provider || 'gemini').toLowerCase();
+  if (!PROVIDERS[providerId]) throw httpError(400, 'النموذج المختار مش مدعوم.');
+  let apiKey = resolveProviderKey(body, providerId, accountCtx);
+  let model = body.model || accountCtx?.user?.model || '';
+  if (!apiKey) {
+    const [alt] = serverSelections(envOf(accountCtx));
+    if (alt) { providerId = alt.providerId; apiKey = alt.apiKey; model = alt.model; }
+  }
   return analyzeImages({
-    providerId, provider,
-    model: body.model || accountCtx?.user?.model || '',
-    apiKey: resolveProviderKey(body, providerId, accountCtx),
+    providerId, provider: PROVIDERS[providerId], model, apiKey,
     mode: body.mode, question: body.question, images: body.images,
   });
 }
 async function handleGenerateImage(body, accountCtx) {
-  const providerId = String(body.provider || 'gemini').toLowerCase();
+  let providerId = String(body.provider || 'gemini').toLowerCase();
+  let apiKey = resolveProviderKey(body, providerId, accountCtx);
+  if (!apiKey) {
+    for (const candidate of ['gemini', 'together']) {
+      const key = serverKeyFor(envOf(accountCtx), candidate);
+      if (key) { providerId = candidate; apiKey = key; break; }
+    }
+  }
   return generateImage({
     providerId,
     model: body.imageModel || '',
-    apiKey: resolveProviderKey(body, providerId, accountCtx),
+    apiKey,
     prompt: body.prompt,
   });
 }
@@ -1074,7 +1096,7 @@ async function handleTranscribe(body, accountCtx) {
 function byokChatFn(body, accountCtx) {
   const providerId = String(body.provider || accountCtx?.user?.provider || 'gemini').toLowerCase();
   const apiKey = resolveProviderKey(body, providerId, accountCtx);
-  if (!apiKey) return null;
+  if (!apiKey && !configuredServerProviders(envOf(accountCtx)).length) return null;
   return async (prompt) => {
     const data = await handleChat({
       provider: providerId,
@@ -1083,7 +1105,7 @@ function byokChatFn(body, accountCtx) {
       profile: body.profile,
       messages: [{ role: 'user', content: prompt }],
     }, accountCtx);
-    if (data.demo) throw httpError(400, 'الحاجة دي محتاجة مفتاحك الشخصي الأول من الإعدادات.');
+    if (data.demo) throw httpError(400, 'الحاجة دي مش جاهزة دلوقتي. جرّب تاني بعد شوية.');
     return data.reply;
   };
 }
@@ -1091,7 +1113,7 @@ async function handleTranslate(body, accountCtx) {
   const mode = body.mode === 'byok' ? 'byok' : 'free';
   const chatFn = mode === 'byok' ? byokChatFn(body, accountCtx) : null;
   if (mode === 'byok' && !chatFn) {
-    throw httpError(400, 'الترجمة بمفتاحك محتاجة مفتاح شركة الأول. افتح الإعدادات والصق مفتاحك، أو اختار الترجمة المجانية المحدودة.');
+    throw httpError(400, 'الترجمة دي مش جاهزة دلوقتي. اختار الترجمة المجانية المحدودة.');
   }
   return translateText({ text: body.text, from: body.from, to: body.to, mode, chatFn });
 }
@@ -1253,7 +1275,8 @@ export function createServer(options = {}) {
         accounts,
         user: session.user,
         memoryContext: accounts.memoryContext(session.user.id),
-      } : null;
+        env,
+      } : { env };
 
       const checkOrigin = () => {
         const origin = req.headers.origin;
@@ -1278,6 +1301,7 @@ export function createServer(options = {}) {
         resetEnabled: accounts.resetEnabled,
         encryptedKeyStorageEnabled: accounts.encryptedKeyStorageEnabled,
         googleEnabled: googleAuth.enabled,
+        serverProviders: configuredServerProviders(env),
       });
 
       if (url.pathname.startsWith('/api/')) {
@@ -1289,6 +1313,7 @@ export function createServer(options = {}) {
           return sendJson(res, 200, {
             ok: true, phase: 6, version: VERSION, service: 'khadimi',
             providers: Object.keys(PROVIDERS),
+            serverProviders: configuredServerProviders(env),
             accounts: {
               enabled: true,
               resetEnabled: accounts.resetEnabled,
@@ -1306,7 +1331,8 @@ export function createServer(options = {}) {
               responseModes: ['concise', 'detailed', 'study', 'long'],
               reminders: 'in-app-and-browser-notification-while-open',
               projectFiles: 'extracted-text',
-              byokFallback: 'one-user-configured-provider-on-429-or-5xx',
+              byokFallback: 'automatic-switch-across-configured-providers-on-429-or-5xx-or-missing-key',
+              personalMode: 'optional-server-provider-keys-from-env-only-values-never-exposed',
               voiceMode: 'record-transcribe-reply-speak-not-live-call',
               deepResearch: 'academic-web-and-up-to-3-read-urls-source-constrained',
               compareModels: 'primary-and-one-different-fallback-byok-in-parallel',
@@ -1315,7 +1341,7 @@ export function createServer(options = {}) {
               dailySummary: 'schedulable-reminder-template-news-weather-user-tasks-no-unconnected-personal-data',
               projectKnowledgeSearch: 'local-tfidf-with-snippets',
               agentTemplates: [...AGENT_TEMPLATE_IDS],
-              streaming: 'sse-byok-official-provider-streaming-with-stop-and-full-reply-fallback',
+              streaming: 'sse-official-provider-streaming-with-stop-and-automatic-switch',
               conversationSearch: 'ranked-local-search-across-user-conversations-and-projects',
               promptLibrary: 'one-tap-arabic-templates',
               sourceButtons: 'open-source-buttons-for-research-links-unverified-label-for-model-only-replies',
@@ -1335,7 +1361,7 @@ export function createServer(options = {}) {
               imageGeneration: ['gemini', 'together'],
               transcription: ['groq-whisper', 'browser-speech-recognition-if-available'],
               translation: ['mymemory-limited', 'byok'],
-              note: 'BYOK only; no local OCR engine is claimed.',
+              note: 'User key or optional server key; no local OCR engine is claimed.',
             },
             religiousSources: {
               quranFoundationConfigured: Boolean(env.QF_CLIENT_ID && env.QF_CLIENT_SECRET),
@@ -1351,6 +1377,7 @@ export function createServer(options = {}) {
             resetEnabled: accounts.resetEnabled,
             encryptedKeyStorageEnabled: accounts.encryptedKeyStorageEnabled,
             googleEnabled: googleAuth.enabled,
+            serverProviders: configuredServerProviders(env),
           });
         }
         // --- Sign in with Google (1.2.0): browser navigations, not JSON. ---

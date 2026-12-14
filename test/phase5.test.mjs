@@ -137,7 +137,7 @@ test('server: phase 6 health, JSON guards, secure cookie behind trusted proxy', 
   const health = await fetch(`${base}/api/health`);
   const data = await health.json();
   assert.equal(data.phase, 6);
-  assert.equal(data.version, '1.4.0');
+  assert.equal(data.version, '1.5.0');
   assert.match(health.headers.get('strict-transport-security') || '', /max-age=/);
   assert.equal(health.headers.get('x-content-type-options'), 'nosniff');
 

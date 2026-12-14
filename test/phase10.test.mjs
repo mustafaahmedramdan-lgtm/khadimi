@@ -99,7 +99,7 @@ test('1.4.0 health reports version 1.4.0', async () => {
     const res = await fetch(`http://127.0.0.1:${server.address().port}/api/health`);
     const data = await res.json();
     assert.equal(data.ok, true);
-    assert.equal(data.version, '1.4.0');
+    assert.equal(data.version, '1.5.0');
     assert.equal(data.accounts.guestMode, true);
   } finally {
     server.close();

@@ -1,5 +1,5 @@
 {
-  "description": "Khadimi (خادمي) 1.4.0 — general Arabic-first assistant: one clean chat screen, easy BYOK model switching, everything else in one المزيد menu; direct Google/guest entry, RTL chat, accounts/memory/projects, deep sourced research, tasks, files, media, translation, religious sources, quick local tools",
+  "description": "Khadimi (خادمي) 1.5.0 — personal mode: opens straight into one clean WhatsApp-like chat, optional server-side provider keys with automatic switching, no key/API talk in the UI; BYOK still supported, direct Google/guest entry, RTL chat, accounts/memory/projects, deep sourced research, tasks, files, media, translation, religious sources, quick local tools",
   "engines": {
     "node": ">=22.5"
   },
@@ -8,9 +8,9 @@
   "private": false,
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test test/smoke.test.mjs test/phase2.test.mjs test/phase3.test.mjs test/phase4.test.mjs test/phase5.test.mjs test/phase6.test.mjs test/phase7.test.mjs test/phase8.test.mjs test/phase9.test.mjs test/phase10.test.mjs",
+    "test": "node --test test/smoke.test.mjs test/phase2.test.mjs test/phase3.test.mjs test/phase4.test.mjs test/phase5.test.mjs test/phase6.test.mjs test/phase7.test.mjs test/phase8.test.mjs test/phase9.test.mjs test/phase10.test.mjs test/phase11.test.mjs",
     "backup": "node scripts/backup.mjs"
   },
   "type": "module",
-  "version": "1.4.0"
+  "version": "1.5.0"
 }

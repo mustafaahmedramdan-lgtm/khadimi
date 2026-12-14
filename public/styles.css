@@ -302,3 +302,6 @@ body.easy-mode .model-switch select{min-height:56px;font-size:1.05rem}
   .msg.user{max-width:92%}
 }
 @media print{.model-key-hint{display:none!important}}
+
+/* Khadimi 1.5.0 personal mode: no key/API talk anywhere. */
+body.personal-mode .key-only{display:none !important}

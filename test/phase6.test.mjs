@@ -201,7 +201,7 @@ test('health reports 1.1.0 features without secrets', async () => {
   const res = await originalFetch(`${base}/api/health`);
   const data = await res.json();
   assert.equal(data.phase, 6);
-  assert.equal(data.version, '1.4.0');
+  assert.equal(data.version, '1.5.0');
   assert.match(data.features.deepResearch, /source-constrained/);
   assert.match(data.features.compareModels, /parallel/);
   assert.deepEqual(data.features.agentTemplates, Object.keys(AGENT_TEMPLATES));
@@ -287,7 +287,7 @@ test('compare models: missing fallback refuses; configured pair answers in paral
     question: 'اشرح الجاذبية', provider: 'gemini', model: 'gemini-2.5-pro', apiKey: 'test-primary-key',
   });
   assert.equal(missing.status, 400);
-  assert.match(missing.data.error, /شركة بديلة مختلفة/);
+  assert.match(missing.data.error, /المقارنة مش جاهزة دلوقتي/);
 
   providerPrompts.length = 0;
   const ok = await post('/api/compare-models', {
@@ -321,7 +321,7 @@ test('review reply: no key refuses explicitly; BYOK review uses required section
     provider: 'gemini', model: 'gemini-2.5-pro', apiKey: '',
   });
   assert.equal(noKey.status, 400);
-  assert.match(noKey.data.error, /محتاجة مفتاحك الشخصي/);
+  assert.match(noKey.data.error, /مش جاهزة دلوقتي/);
 
   providerPrompts.length = 0;
   const ok = await post('/api/review-reply', {

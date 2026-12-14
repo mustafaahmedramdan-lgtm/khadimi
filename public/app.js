@@ -51,6 +51,7 @@ function setSessionKey(provider, key) {
   sessionStorage.setItem(SS_KEYS, JSON.stringify(map));
 }
 function hasProviderKey(provider) {
+  if (hasServerProvider(provider)) return true;
   if (getSessionKey(provider)) return true;
   const u = account.user;
   if (!u) return false;
@@ -58,6 +59,20 @@ function hasProviderKey(provider) {
     (u.hasSavedKey && u.savedKeyProvider === provider)
     || (u.hasSavedFallbackKey && u.fallbackProvider === provider),
   );
+}
+/* 1.5.0 personal mode: provider keys live on the server (ids only here,
+ * never values), so the chat shows no key/API talk at all. */
+function personalMode() { return Boolean(account.serverProviders?.length); }
+function hasServerProvider(provider) { return Boolean(account.serverProviders?.includes(provider)); }
+function applyPersonalMode() {
+  const personal = personalMode();
+  document.body.classList.toggle('personal-mode', personal);
+  $('wizardShowBtn')?.classList.toggle('hidden', personal);
+  const settingsBtn = $('settingsBtn');
+  if (settingsBtn) settingsBtn.textContent = personal ? '⚙️ الإعدادات' : '⚙️ الإعدادات والموديل والمفتاح';
+  const title = $('settingsTitle');
+  if (title) title.textContent = personal ? 'الإعدادات' : 'الإعدادات ومفتاحك الشخصي (BYOK)';
+  renderModelSwitch();
 }
 const TOOL_HINTS = {
   academic: 'بحث متوازٍ من OpenAlex وCrossref وarXiv وPubMed وSemantic Scholar، مع روابط وإزالة تكرار. قد تفشل بعض المصادر فتظهر كخطأ صريح.',
@@ -79,7 +94,7 @@ let activeId = chats[0]?.id || null;
 let activeTool = 'academic';
 let pendingAttachment = null; // {name, text} | {name, image:true}
 let lastTask = null;
-let account = { user: null, csrfToken: null, resetEnabled: false, encryptedKeyStorageEnabled: false, googleEnabled: false };
+let account = { user: null, csrfToken: null, resetEnabled: false, encryptedKeyStorageEnabled: false, googleEnabled: false, serverProviders: [] };
 let projects = [];
 let memories = [];
 let reminders = [];
@@ -606,12 +621,18 @@ function renderModelSwitch() {
     }
     select.appendChild(group);
   };
-  addGroup('جاهز بمفتاحك', ready);
-  addGroup('محتاج مفتاحك الشخصي', needsKey);
+  if (personalMode()) {
+    // One plain list, no key talk: the server switches automatically.
+    const all = [...ready, ...needsKey].map((item) => ({ ...item, ready: true }));
+    addGroup('النموذج', all);
+  } else {
+    addGroup('جاهز بمفتاحك', ready);
+    addGroup('محتاج مفتاحك الشخصي', needsKey);
+  }
   select.value = `${cfg.provider}|${cfg.model}`;
   const hint = $('modelKeyHint');
   if (hint) {
-    const missing = !hasProviderKey(cfg.provider);
+    const missing = !personalMode() && !hasProviderKey(cfg.provider);
     hint.classList.toggle('hidden', !missing);
     hint.textContent = missing
       ? `الموديل ده محتاج مفتاحك الشخصي عند ${PROVIDER_LABELS[cfg.provider]}. دوس «المزيد» ثم «ضبط مفتاحي». مفيش نماذج مدمجة مجانية هنا.`
@@ -1510,8 +1531,9 @@ const AUTH_ERROR_MESSAGES = {
 function renderWelcome() {
   const welcome = $('welcome');
   if (!welcome) return;
-  const guestStarted = localStorage.getItem(LS_GUEST_STARTED) === '1';
-  const showWelcome = !account.user && !guestStarted;
+  // 1.5.0: open straight into the chat (guest or saved account).
+  // Sign-in lives in المزيد → حسابي, only when needed.
+  const showWelcome = false;
   welcome.classList.toggle('hidden', !showWelcome);
   document.body.classList.toggle('welcome-open', showWelcome);
   const googleReady = Boolean(account.googleEnabled);
@@ -1647,7 +1669,9 @@ async function initAccount() {
       resetEnabled: data.resetEnabled,
       encryptedKeyStorageEnabled: data.encryptedKeyStorageEnabled,
       googleEnabled: Boolean(data.googleEnabled),
+      serverProviders: Array.isArray(data.serverProviders) ? data.serverProviders : [],
     };
+    applyPersonalMode();
     if (account.user) {
       localStorage.setItem(LS_SETTINGS, JSON.stringify({ ...savedUiSettings(), agentTemplate: account.user.agentTemplate || 'general', easyMode: Boolean(account.user.easyMode) }));
       applyAppearance();
@@ -1672,12 +1696,10 @@ async function initAccount() {
         : params.get('googleLinked')
           ? 'حساب جوجل اتربط بحسابك. بعد كده ادخل بضغطة واحدة.'
           : 'أهلًا بيك، انت داخل بحساب جوجل. ابدأ اتكلم على طول.';
-      banner.classList.remove('hidden');
-      if (!authError && account.user) {
-        // Success banner lives on the welcome card, which hides when signed
-        // in; show it briefly at the top of the chat instead.
-        $('welcome').classList.remove('hidden');
-        setTimeout(() => renderWelcome(), 6000);
+      if (authError) {
+        renderAccount();
+        $('accountDialog').showModal();
+        accountStatus(banner.textContent);
       }
     }
   }
@@ -1935,7 +1957,7 @@ function initAccountUi() {
   $('logoutBtn').addEventListener('click', async () => {
     try {
       await api('/api/auth/logout', {});
-      account = { user: null, csrfToken: null, resetEnabled: account.resetEnabled, encryptedKeyStorageEnabled: account.encryptedKeyStorageEnabled, googleEnabled: account.googleEnabled };
+      account = { user: null, csrfToken: null, resetEnabled: account.resetEnabled, encryptedKeyStorageEnabled: account.encryptedKeyStorageEnabled, googleEnabled: account.googleEnabled, serverProviders: account.serverProviders };
       restoreGuestChats();
       accountStatus('خرجت من حسابك. انت دلوقتي زائر على الجهاز ده.');
     } catch (e) { accountStatus(e.message); }
@@ -1947,7 +1969,7 @@ function initAccountUi() {
         emailConfirm: $('deleteEmailConfirm').value.trim(),
         confirm: $('deleteConfirm').checked,
       });
-      account = { user: null, csrfToken: null, resetEnabled: account.resetEnabled, encryptedKeyStorageEnabled: account.encryptedKeyStorageEnabled, googleEnabled: account.googleEnabled };
+      account = { user: null, csrfToken: null, resetEnabled: account.resetEnabled, encryptedKeyStorageEnabled: account.encryptedKeyStorageEnabled, googleEnabled: account.googleEnabled, serverProviders: account.serverProviders };
       restoreGuestChats();
       accountStatus(data.message);
     } catch (e) { accountStatus(e.message); }

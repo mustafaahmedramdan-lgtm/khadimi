@@ -67,7 +67,7 @@
     </aside>
 
     <main class="main">
-      <section id="welcome" class="welcome" aria-label="أهلًا بيك في خادمي">
+      <section id="welcome" class="welcome hidden" aria-label="أهلًا بيك في خادمي">
         <img class="welcome-icon" src="/icon.svg" alt="" width="72" height="72">
         <h1>أهلًا بيك في خادمي</h1>
         <p id="authBanner" class="hint auth-banner hidden" role="status"></p>
@@ -580,7 +580,7 @@
   <dialog id="settingsDialog" class="settings">
     <form method="dialog" class="settings-inner">
       <div class="settings-head">
-        <h2>الإعدادات ومفتاحك الشخصي (BYOK)</h2>
+        <h2 id="settingsTitle">الإعدادات ومفتاحك الشخصي (BYOK)</h2>
         <button class="icon-btn" value="close" aria-label="إغلاق">✕</button>
       </div>
       <label class="field"><span>الشركة (المزود يعني الشركة اللي الذكاء بتاعها هيرد عليك)</span>
@@ -596,11 +596,11 @@
         <input id="modelInput" type="text" dir="ltr" list="modelSuggestions">
         <datalist id="modelSuggestions"></datalist>
       </label>
-      <label class="field"><span>مفتاحك الشخصي (API Key يعني كلمة سر صغيرة من موقع الشركة)</span>
+      <label class="field key-only"><span>مفتاحك الشخصي (API Key يعني كلمة سر صغيرة من موقع الشركة)</span>
         <input id="apiKeyInput" type="password" dir="ltr" autocomplete="off" placeholder="بيقعد في جلسة متصفحك بس">
       </label>
-      <p class="hint">المفتاح مش بيتحفظ على الخادم ولا في السجلات. بيتبعت لخادم التطبيق ده عشان يوصّله للشركة اللي اخترتها بس، وبيتمسح لما تقفل الجلسة. ما تبعتش مفتاحك لحد.</p>
-      <div class="row">
+      <p class="hint key-only">المفتاح مش بيتحفظ على الخادم ولا في السجلات. بيتبعت لخادم التطبيق ده عشان يوصّله للشركة اللي اخترتها بس، وبيتمسح لما تقفل الجلسة. ما تبعتش مفتاحك لحد.</p>
+      <div class="row key-only">
         <button id="clearKeyBtn" class="btn danger" type="button">امسح المفتاح من هنا</button>
       </div>
       <label class="field"><span>وضع الرد</span>
@@ -628,9 +628,9 @@
       <label class="check-line"><input id="crossMemoryToggle" type="checkbox" checked> التذكر عبر المحادثات: خادمي يدور في محادثاتك القديمة على مقتطفات قريبة من سؤالك ويوريك إنها من محادثة سابقة. للمسجلين من حسابهم بس، وللزائر من محادثات جهازه بس. تقدر تقفله هنا وتمسح ذاكرتك المحفوظة من «حسابي».</label>
       <label class="check-line"><input id="voiceModeToggle" type="checkbox"> الوضع الصوتي: بعد ما أبعت ريكورد، خادمي يفرّغه ويرد وينطق الرد لوحده. دي مش مكالمة حية؛ دوس إيقاف النطق في أي وقت.</label>
       <div class="row"><button id="stopSpeechBtn" class="btn secondary" type="button">إيقاف النطق</button></div>
-      <h3>شركة بديلة من اختيارك (اختياري)</h3>
-      <p class="hint">لو شركتك الأساسية وقفت مؤقتًا (حد استخدام أو عطل)، خادمي هيجرّب شركتك البديلة مرة واحدة بمفتاحك ويقولك إنه عمل كده. لازم تكون شركة مختلفة وحسابك انت؛ مفيش تبديل حسابات ولا مفاتيح مشتركة.</p>
-      <label class="field"><span>الشركة البديلة</span>
+      <h3 class="key-only">شركة بديلة من اختيارك (اختياري)</h3>
+      <p class="hint key-only">لو شركتك الأساسية وقفت مؤقتًا (حد استخدام أو عطل)، خادمي هيجرّب شركتك البديلة مرة واحدة بمفتاحك ويقولك إنه عمل كده. لازم تكون شركة مختلفة وحسابك انت؛ مفيش تبديل حسابات ولا مفاتيح مشتركة.</p>
+      <label class="field key-only"><span>الشركة البديلة</span>
         <select id="fallbackProviderSelect">
           <option value="">مفيش بديلة</option>
           <option value="gemini">Google Gemini</option>
@@ -640,8 +640,8 @@
           <option value="together">Together AI</option>
         </select>
       </label>
-      <label class="field"><span>موديل الشركة البديلة</span><input id="fallbackModelInput" type="text" dir="ltr"></label>
-      <label class="field"><span>مفتاح الشركة البديلة (في جلسة متصفحك بس، أو احفظه مشفر من حسابي)</span><input id="fallbackKeyInput" type="password" dir="ltr" autocomplete="off"></label>
+      <label class="field key-only"><span>موديل الشركة البديلة</span><input id="fallbackModelInput" type="text" dir="ltr"></label>
+      <label class="field key-only"><span>مفتاح الشركة البديلة (في جلسة متصفحك بس، أو احفظه مشفر من حسابي)</span><input id="fallbackKeyInput" type="password" dir="ltr" autocomplete="off"></label>
       <label class="field"><span>لغتك المفضلة</span>
         <select id="languageSelect">
           <option value="ar-EG">مصري</option>
