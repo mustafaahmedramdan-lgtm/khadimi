@@ -18,7 +18,6 @@ COPY scripts ./scripts
 
 RUN mkdir -p /data && chown -R node:node /app /data
 USER node
-VOLUME ["/data"]
 EXPOSE 4173
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
