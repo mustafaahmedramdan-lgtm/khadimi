@@ -4,7 +4,9 @@ FROM node:24-bookworm-slim
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=4173 \
-    KHADIMI_DB_PATH=/data/khadimi.sqlite
+    KHADIMI_DB_PATH=/data/khadimi.sqlite \
+    COOKIE_SECURE=1 \
+    TRUST_PROXY=1
 
 WORKDIR /app
 
