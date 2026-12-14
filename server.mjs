@@ -33,7 +33,7 @@ const MAX_EXPORT_BODY = 1024 * 1024;
 const MAX_MEDIA_BODY = 15 * 1024 * 1024; // base64 audio/image payloads, validated in lib/media.mjs
 const MAX_UPLOAD_BYTES = 6 * 1024 * 1024;
 const DEFAULT_RATE_LIMIT = 120;
-export const VERSION = '1.3.0';
+export const VERSION = '1.4.0';
 const USER_AGENT = `Khadimi/${VERSION} (general assistant; contact via operator)`;
 
 const MIME = {

@@ -4,8 +4,9 @@ const $ = (id) => document.getElementById(id);
 const LS_CHATS = 'arabic-agent.chats.v1';
 const LS_PROFILE = 'arabic-agent.profile.v1';
 const LS_SETTINGS = 'arabic-agent.settings.v1'; // provider+model only, never key
-const SS_KEY = 'arabic-agent.apiKey.session';
-const SS_FALLBACK_KEY = 'arabic-agent.fallbackApiKey.session';
+const SS_KEY = 'arabic-agent.apiKey.session'; // legacy single key, migrated below
+const SS_FALLBACK_KEY = 'arabic-agent.fallbackApiKey.session'; // legacy
+const SS_KEYS = 'khadimi.apiKeys.session.v1'; // {provider: key} in this browser session only
 const LS_DRAFTS = 'khadimi.drafts.v1';
 const LS_GUEST_STARTED = 'khadimi.guestStarted.v1';
 
@@ -18,6 +19,46 @@ const MODEL_DEFAULTS = {
   openrouter: ['meta-llama/llama-3.3-70b-instruct:free', 'openrouter/free'],
   together: ['meta-llama/Llama-3.3-70B-Instruct-Turbo'],
 };
+const PROVIDER_LABELS = {
+  gemini: 'Gemini', groq: 'Groq', mistral: 'Mistral',
+  openrouter: 'OpenRouter', together: 'Together',
+};
+function sessionKeys() {
+  let map = {};
+  try { map = JSON.parse(sessionStorage.getItem(SS_KEYS) || '{}') || {}; } catch { map = {}; }
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(LS_SETTINGS) || '{}'); } catch {}
+  const legacy = sessionStorage.getItem(SS_KEY);
+  if (legacy && !map[saved.provider || 'gemini']) map[saved.provider || 'gemini'] = legacy;
+  const legacyFallback = sessionStorage.getItem(SS_FALLBACK_KEY);
+  if (legacyFallback && saved.fallbackProvider && !map[saved.fallbackProvider]) {
+    map[saved.fallbackProvider] = legacyFallback;
+  }
+  if (legacy || legacyFallback) {
+    sessionStorage.setItem(SS_KEYS, JSON.stringify(map));
+    sessionStorage.removeItem(SS_KEY);
+    sessionStorage.removeItem(SS_FALLBACK_KEY);
+  }
+  return map;
+}
+function getSessionKey(provider) {
+  return sessionKeys()[provider || settings().provider] || '';
+}
+function setSessionKey(provider, key) {
+  if (!provider) return;
+  const map = sessionKeys();
+  if (key) map[provider] = key; else delete map[provider];
+  sessionStorage.setItem(SS_KEYS, JSON.stringify(map));
+}
+function hasProviderKey(provider) {
+  if (getSessionKey(provider)) return true;
+  const u = account.user;
+  if (!u) return false;
+  return Boolean(
+    (u.hasSavedKey && u.savedKeyProvider === provider)
+    || (u.hasSavedFallbackKey && u.fallbackProvider === provider),
+  );
+}
 const TOOL_HINTS = {
   academic: 'بحث متوازٍ من OpenAlex وCrossref وarXiv وPubMed وSemantic Scholar، مع روابط وإزالة تكرار. قد تفشل بعض المصادر فتظهر كخطأ صريح.',
   web: 'بحث ويب محدود وصريح الحدود: DuckDuckGo Instant Answer وWikipedia، وBrave/Google فقط إن وُجدت مفاتيحهما في بيئة الخادم.',
@@ -260,7 +301,7 @@ function renderMessages() {
   if (!chat || !chat.messages.length) {
     const div = document.createElement('div');
     div.className = 'empty';
-    div.innerHTML = '<strong>أهلًا بيك 👋 أنا خادمي.</strong><p>اكتب سؤالك تحت ودوس «إرسال»، أو سجّل ريكورد بصوتك، أو ابعت ملف أو صورة بالمشبك، أو اختار اقتراح جاهز من اللي تحت.</p><p>من غير مفتاحك الشخصي هنكون في وضع توضيحي صريح ومش هنخترع إجابات. تقدر تحط مفتاحك من «معالج البداية» فوق.</p>';
+    div.innerHTML = '<strong>أهلًا بيك، أنا خادمي.</strong><p>اكتب أو سجّل ريكورد تحت على طول.</p>';
     box.appendChild(div);
     return;
   }
@@ -484,7 +525,7 @@ function chatPayload(messages) {
   const cfg = settings();
   const payload = {
     provider: cfg.provider, model: cfg.model, responseMode: cfg.responseMode, agentTemplate: cfg.agentTemplate,
-    apiKey: sessionStorage.getItem(SS_KEY) || '',
+    apiKey: getSessionKey(),
     profile: localStorage.getItem(LS_PROFILE) || '',
     messages,
     crossMemory: cfg.crossMemory,
@@ -494,7 +535,7 @@ function chatPayload(messages) {
   if (cfg.fallbackProvider && cfg.fallbackModel) {
     payload.fallback = {
       provider: cfg.fallbackProvider, model: cfg.fallbackModel,
-      apiKey: sessionStorage.getItem(SS_FALLBACK_KEY) || '',
+      apiKey: getSessionKey(cfg.fallbackProvider),
     };
   }
   if (account.user && selectedProjectFileIds.length) payload.projectFileIds = selectedProjectFileIds.slice(0, 3);
@@ -505,14 +546,14 @@ function byokPayload(extra = {}) {
   const payload = {
     provider: cfg.provider, model: cfg.model, responseMode: cfg.responseMode,
     agentTemplate: cfg.agentTemplate,
-    apiKey: sessionStorage.getItem(SS_KEY) || '',
+    apiKey: getSessionKey(),
     profile: localStorage.getItem(LS_PROFILE) || '',
     ...extra,
   };
   if (cfg.fallbackProvider && cfg.fallbackModel) {
     payload.fallback = {
       provider: cfg.fallbackProvider, model: cfg.fallbackModel,
-      apiKey: sessionStorage.getItem(SS_FALLBACK_KEY) || '',
+      apiKey: getSessionKey(cfg.fallbackProvider),
     };
   }
   return payload;
@@ -521,13 +562,85 @@ function showFallbackNote(data) {
   if (data?.fallbackUsed && data.fallbackNote) addMessage('assistant', `- ملحوظة: ${data.fallbackNote}`);
 }
 function updateModeBadge() {
-  const hasKey = Boolean(sessionStorage.getItem(SS_KEY));
-  const badge = $('modeBadge');
-  if (hasKey) badge.textContent = `المفتاح جاهز: ${settings().provider}`;
-  else if (account.user?.hasSavedKey) badge.textContent = `مفتاح محفوظ مشفر: ${account.user.savedKeyProvider}`;
-  else badge.textContent = 'لسه مفيش مفتاح';
-  badge.classList.toggle('warn', !hasKey && !account.user?.hasSavedKey);
-  $('accountBtn').textContent = account.user ? `حسابي: ${account.user.displayName || account.user.email}` : 'حسابي';
+  renderModelSwitch();
+  const accountBtn = $('accountBtn');
+  if (accountBtn) {
+    accountBtn.textContent = account.user
+      ? `حسابي: ${account.user.displayName || account.user.email}` : 'حسابي';
+  }
+}
+function modelSwitchOptions() {
+  const cfg = settings();
+  const ready = [];
+  const needsKey = [];
+  for (const provider of Object.keys(MODEL_DEFAULTS)) {
+    const models = [...MODEL_DEFAULTS[provider]];
+    if (provider === cfg.provider && cfg.model && !models.includes(cfg.model)) models.unshift(cfg.model);
+    if (provider === cfg.fallbackProvider && cfg.fallbackModel && !models.includes(cfg.fallbackModel)) {
+      models.unshift(cfg.fallbackModel);
+    }
+    for (const model of models) {
+      const item = { provider, model, ready: hasProviderKey(provider) };
+      (item.ready ? ready : needsKey).push(item);
+    }
+  }
+  return { ready, needsKey };
+}
+function renderModelSwitch() {
+  const select = $('modelSwitch');
+  if (!select) return;
+  const cfg = settings();
+  const { ready, needsKey } = modelSwitchOptions();
+  select.innerHTML = '';
+  const addGroup = (label, items) => {
+    if (!items.length) return;
+    const group = document.createElement('optgroup');
+    group.label = label;
+    for (const item of items) {
+      const opt = document.createElement('option');
+      opt.value = `${item.provider}|${item.model}`;
+      opt.textContent = item.ready
+        ? `${PROVIDER_LABELS[item.provider]} · ${item.model}`
+        : `${PROVIDER_LABELS[item.provider]} · ${item.model} (محتاج مفتاحك)`;
+      group.appendChild(opt);
+    }
+    select.appendChild(group);
+  };
+  addGroup('جاهز بمفتاحك', ready);
+  addGroup('محتاج مفتاحك الشخصي', needsKey);
+  select.value = `${cfg.provider}|${cfg.model}`;
+  const hint = $('modelKeyHint');
+  if (hint) {
+    const missing = !hasProviderKey(cfg.provider);
+    hint.classList.toggle('hidden', !missing);
+    hint.textContent = missing
+      ? `الموديل ده محتاج مفتاحك الشخصي عند ${PROVIDER_LABELS[cfg.provider]}. دوس «المزيد» ثم «ضبط مفتاحي». مفيش نماذج مدمجة مجانية هنا.`
+      : '';
+  }
+}
+async function switchModel(provider, model) {
+  const cfg = settings();
+  if (!MODEL_DEFAULTS[provider] || !model) return;
+  let { fallbackProvider, fallbackModel } = cfg;
+  if (fallbackProvider === provider) {
+    fallbackProvider = cfg.provider;
+    fallbackModel = cfg.model;
+  }
+  localStorage.setItem(LS_SETTINGS, JSON.stringify({
+    ...savedUiSettings(), provider, model, fallbackProvider, fallbackModel,
+  }));
+  renderModelSwitch();
+  if (account.user) {
+    try {
+      const data = await api('/api/account/profile', {
+        provider, model,
+        fallbackProvider: fallbackProvider || null,
+        fallbackModel: fallbackModel || null,
+      }, 'PATCH');
+      account.user = data.user;
+      renderModelSwitch();
+    } catch (e) { alert(e.message); }
+  }
 }
 
 async function streamChat(payload, chat) {
@@ -644,13 +757,13 @@ async function sendMessage(event) {
     const mode = /اقرأ النص|استخرج النص|ocr/i.test(question) ? 'ocr' : 'describe';
     addMessage('user', `🖼 ${attachment.name}\n${question}`);
     const btn = $('sendBtn');
-    btn.disabled = true; btn.textContent = 'جارٍ تحليل الصورة…';
+    btn.disabled = true; btn.textContent = '…';
     showTyping();
     try {
       const { provider, model } = settings();
       const d = await api('/api/media/image', {
         provider, model, mode, question,
-        apiKey: sessionStorage.getItem(SS_KEY) || '',
+        apiKey: getSessionKey(),
         images: [{ name: attachment.name, mimeType: attachment.mimeType, dataBase64: attachment.dataBase64 }],
       });
       input.value = '';
@@ -660,7 +773,7 @@ async function sendMessage(event) {
       addMessage('assistant', `## ما عرفناش نحلّل الصورة\n\n${e.message}\n\nالصورة لسه مرفقة تحت، ما ضاعتش. صلّح السبب ودوس إرسال تاني، أو شيلها وكمّل كتابة.`);
     } finally {
       hideTyping();
-      btn.disabled = false; btn.textContent = 'إرسال ➤'; updateComposerReady();
+      btn.disabled = false; btn.textContent = '➤'; updateComposerReady();
     }
     return;
   }
@@ -669,7 +782,7 @@ async function sendMessage(event) {
   addMessage('user', text);
   const chat = activeChat();
   const btn = $('sendBtn');
-  btn.disabled = true; btn.textContent = 'جارٍ الرد…';
+  btn.disabled = true; btn.textContent = '…';
   showTyping();
   try {
     const payload = chatPayload(chat.messages.slice(-30).map((m) => ({ role: m.role, content: m.content })));
@@ -685,15 +798,15 @@ async function sendMessage(event) {
       showFallbackNote(data);
     }
   } catch (e) {
-    addMessage('assistant', `## معلش، الرد ما وصلش\n\n${e.message}\n\nما اخترعناش إجابة بديلة. جرّب تاني، ولو المشكلة فضلت راجع مفتاحك والموديل من «الإعدادات» أو «معالج البداية».`);
+    addMessage('assistant', `## معلش، الرد ما وصلش\n\n${e.message}\n\nما اخترعناش إجابة بديلة. جرّب تاني، ولو المشكلة فضلت راجع مفتاحك والموديل من «المزيد».`);
   } finally {
     hideTyping();
-    btn.disabled = false; btn.textContent = 'إرسال ➤'; updateComposerReady();
+    btn.disabled = false; btn.textContent = '➤'; updateComposerReady();
   }
 }
 
 /* ---------------- Tools ---------------- */
-function showTools() { $('toolsSection')?.classList.remove('hidden'); $('quickToolsBtn')?.setAttribute('aria-expanded', 'true'); }
+function showTools() { $('toolsSection')?.classList.remove('hidden'); }
 function setTool(tool) {
   activeTool = tool;
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tool === tool));
@@ -815,7 +928,7 @@ async function runTool(event) {
       const d = await api('/api/task', {
         goal, steps, provider, model,
         responseMode: settings().responseMode, agentTemplate: settings().agentTemplate,
-        apiKey: sessionStorage.getItem(SS_KEY) || '',
+        apiKey: getSessionKey(),
         profile: localStorage.getItem(LS_PROFILE) || '',
       });
       lastTask = d;
@@ -831,7 +944,7 @@ async function runTool(event) {
       const { provider, model } = settings();
       const d = await api('/api/media/translate', {
         text, from, to, mode, provider, model,
-        apiKey: sessionStorage.getItem(SS_KEY) || '',
+        apiKey: getSessionKey(),
         profile: localStorage.getItem(LS_PROFILE) || '',
       });
       reply = `## الترجمة\n\n${d.translation}\n\n- ${d.note}`;
@@ -1057,7 +1170,7 @@ function openSettings() {
   $('providerSelect').value = provider;
   refreshModelSuggestions();
   $('modelInput').value = model;
-  $('apiKeyInput').value = sessionStorage.getItem(SS_KEY) || '';
+  $('apiKeyInput').value = getSessionKey();
   const cfg = settings();
   $('responseModeSelect').value = cfg.responseMode;
   $('agentTemplateSelect').value = cfg.agentTemplate;
@@ -1067,7 +1180,7 @@ function openSettings() {
   $('voiceModeToggle').checked = cfg.voiceMode;
   $('fallbackProviderSelect').value = cfg.fallbackProvider || '';
   $('fallbackModelInput').value = cfg.fallbackModel || '';
-  $('fallbackKeyInput').value = sessionStorage.getItem(SS_FALLBACK_KEY) || '';
+  $('fallbackKeyInput').value = cfg.fallbackProvider ? getSessionKey(cfg.fallbackProvider) : '';
   $('profileInput').value = account.user?.profile ?? localStorage.getItem(LS_PROFILE) ?? '';
   populateVoices();
   applyAppearance();
@@ -1096,12 +1209,8 @@ async function saveSettings() {
     theme: $('themeSelect').value, fontScale: $('fontSizeSelect').value,
   }));
   applyAppearance();
-  const key = $('apiKeyInput').value.trim();
-  if (key) sessionStorage.setItem(SS_KEY, key);
-  else sessionStorage.removeItem(SS_KEY);
-  const fallbackKey = $('fallbackKeyInput').value.trim();
-  if (fallbackKey) sessionStorage.setItem(SS_FALLBACK_KEY, fallbackKey);
-  else sessionStorage.removeItem(SS_FALLBACK_KEY);
+  setSessionKey(provider, $('apiKeyInput').value.trim());
+  if (fallbackProvider) setSessionKey(fallbackProvider, $('fallbackKeyInput').value.trim());
   localStorage.setItem(LS_PROFILE, $('profileInput').value.slice(0, 4000));
   if (account.user) {
     try {
@@ -1143,7 +1252,7 @@ function saveWizardKey() {
   const key = $('wizardKey').value.trim();
   if (!key) { $('wizardStatus').textContent = 'الصق المفتاح الأول، وبعدين دوس احفظ.'; return false; }
   localStorage.setItem(LS_SETTINGS, JSON.stringify({ ...savedUiSettings(), provider, model: MODEL_DEFAULTS[provider][0] }));
-  sessionStorage.setItem(SS_KEY, key);
+  setSessionKey(provider, key);
   $('wizardKey').value = '';
   $('wizardStatus').textContent = 'تمام، المفتاح اتحفظ في جلسة متصفحك بس. دلوقتي جرّب رسالة من خطوة ٣.';
   updateModeBadge();
@@ -1153,13 +1262,11 @@ function initWizard() {
   const { provider } = settings();
   $('wizardProvider').value = provider;
   refreshWizard();
-  if (localStorage.getItem(LS_WIZARD_HIDDEN) === '1' || sessionStorage.getItem(SS_KEY)) {
-    $('wizard').classList.add('hidden');
-  }
+  $('wizard').classList.add('hidden');
   $('wizardProvider').addEventListener('change', refreshWizard);
   $('wizardSaveBtn').addEventListener('click', saveWizardKey);
   $('wizardTryBtn').addEventListener('click', () => {
-    if (!sessionStorage.getItem(SS_KEY) && !saveWizardKey()) return;
+    if (!getSessionKey($('wizardProvider').value) && !saveWizardKey()) return;
     $('messageInput').value = 'قولّي أهلًا في سطر واحد بالمصري.';
     $('composer').requestSubmit();
   });
@@ -1168,6 +1275,7 @@ function initWizard() {
     localStorage.setItem(LS_WIZARD_HIDDEN, '1');
   });
   $('wizardShowBtn').addEventListener('click', () => {
+    closeMore();
     $('wizard').classList.remove('hidden');
     localStorage.removeItem(LS_WIZARD_HIDDEN);
     $('wizard').scrollIntoView({ behavior: 'smooth' });
@@ -1393,26 +1501,29 @@ function renderProjectFiles() {
 const AUTH_ERROR_MESSAGES = {
   'google-not-configured': 'الدخول بحساب جوجل مش مفعّل على خادمي ده لسه. تقدر تبدأ كزائر، أو تدخل بالبريد وكلمة السر من زر «حسابي».',
   'google-cancelled': 'دخول جوجل اتلغى. تقدر تجرّب تاني أو تبدأ كزائر.',
-  'google-email-exists': 'في حساب خادمي بنفس بريد جوجل ده وله كلمة سر. ادخل بكلمة السر الأول من «حسابي»، وبعدين اربط حساب جوجل من جوه حسابك.',
+  'google-email-exists': 'في حساب خادمي بنفس بريد جوجل ده وله كلمة سر. ادخل بكلمة السر الأول من «المزيد» ثم «حسابي»، وبعدين اربط حساب جوجل من جوه حسابك.',
   'google-email-unverified': 'بريد حساب جوجل ده مش موثّق، فمش هنقدر ندخّلك بيه. وثّق بريدك عند جوجل الأول أو ابدأ كزائر.',
   'google-failed': 'دخول جوجل ما كملش. جرّب تاني، أو ابدأ كزائر.',
-  'login-first': 'ادخل حسابك الأول، وبعدين اربط حساب جوجل من «حسابي».',
+  'login-first': 'ادخل حسابك الأول، وبعدين اربط حساب جوجل من «المزيد» ثم «حسابي».',
   'too-many': 'محاولات دخول كتير. استنى شوية وجرّب تاني.',
 };
 function renderWelcome() {
   const welcome = $('welcome');
   if (!welcome) return;
   const guestStarted = localStorage.getItem(LS_GUEST_STARTED) === '1';
-  welcome.classList.toggle('hidden', Boolean(account.user) || guestStarted);
+  const showWelcome = !account.user && !guestStarted;
+  welcome.classList.toggle('hidden', !showWelcome);
+  document.body.classList.toggle('welcome-open', showWelcome);
   const googleReady = Boolean(account.googleEnabled);
   for (const id of ['googleLoginBtn', 'googleLoginBtn2', 'googleLinkBtn']) {
     const btn = $(id);
     if (btn) btn.classList.toggle('disabled', !googleReady);
   }
-  const hint = googleReady
-    ? 'هتختار حساب جوجل بتاعك، وبعدين ترجع هنا على طول. خادمي مش بياخد كلمة سر جوجل.'
-    : 'الدخول بحساب جوجل مش مفعّل على خادمي ده لسه. ابدأ كزائر دلوقتي، أو ادخل بالبريد وكلمة السر من زر «حسابي».';
-  if ($('googleHint')) $('googleHint').textContent = hint;
+  const hint = googleReady ? '' : 'دخول جوجل لسه مش مفعّل هنا. ابدأ كزائر.';
+  if ($('googleHint')) {
+    $('googleHint').textContent = hint;
+    $('googleHint').classList.toggle('hidden', !hint);
+  }
   if ($('googleHint2')) $('googleHint2').textContent = hint;
 }
 function renderAccount() {
@@ -1579,7 +1690,7 @@ function initAccountUi() {
     $('messageInput').focus();
     $('composer').scrollIntoView({ behavior: 'smooth', block: 'end' });
   });
-  $('accountBtn').addEventListener('click', () => { renderAccount(); $('accountDialog').showModal(); });
+  $('accountBtn').addEventListener('click', () => { closeMore(); renderAccount(); $('accountDialog').showModal(); });
   $('accountCloseBtn').addEventListener('click', () => $('accountDialog').close());
   $('registerBtn').addEventListener('click', async () => {
     try {
@@ -2329,13 +2440,14 @@ $('deleteChatBtn').addEventListener('click', async () => {
   activeId = chats[0]?.id || null;
   saveChats(); render();
 });
-$('settingsBtn').addEventListener('click', openSettings);
+$('settingsBtn').addEventListener('click', () => { closeMore(); openSettings(); });
 $('easyModeBtn').addEventListener('click', async () => {
+  closeMore();
   try { await setEasyMode(!settings().easyMode); }
   catch (e) { alert(e.message); }
 });
-$('compareBtn').addEventListener('click', compareModels);
-$('reviewBtn').addEventListener('click', reviewLatestReply);
+$('compareBtn').addEventListener('click', () => { closeMore(); compareModels(); });
+$('reviewBtn').addEventListener('click', () => { closeMore(); reviewLatestReply(); });
 $('compareCloseBtn').addEventListener('click', () => $('comparePanel').classList.add('hidden'));
 $('stopStreamBtn').addEventListener('click', () => streamController?.abort());
 document.querySelectorAll('.prompt-chip').forEach((chip) => {
@@ -2381,35 +2493,43 @@ $('dailySummaryChip').addEventListener('click', () => {
 });
 $('saveSettingsBtn').addEventListener('click', saveSettings);
 $('clearKeyBtn').addEventListener('click', () => {
-  sessionStorage.removeItem(SS_KEY);
+  setSessionKey($('providerSelect').value, '');
   $('apiKeyInput').value = '';
   updateModeBadge();
 });
 $('providerSelect').addEventListener('change', () => {
   refreshModelSuggestions();
-  $('modelInput').value = MODEL_DEFAULTS[$('providerSelect').value][0];
+  const provider = $('providerSelect').value;
+  const cfg = settings();
+  $('modelInput').value = provider === cfg.provider ? cfg.model : MODEL_DEFAULTS[provider][0];
+  $('apiKeyInput').value = getSessionKey(provider);
 });
 $('menuBtn').addEventListener('click', () => ($('sidebar').classList.contains('open') ? closeSidebar() : openSidebar()));
 $('sidebarCloseBtn')?.addEventListener('click', closeSidebar);
 $('sidebarBackdrop')?.addEventListener('click', closeSidebar);
-$('quickNewChatBtn')?.addEventListener('click', () => newChat());
-$('quickChatsBtn')?.addEventListener('click', () => openSidebar());
-$('quickSearchBtn')?.addEventListener('click', () => openSidebar(true));
-$('quickSettingsBtn')?.addEventListener('click', openSettings);
-$('quickToolsBtn')?.addEventListener('click', () => {
+function closeMore() { const d = $('moreDialog'); if (d?.open) d.close(); }
+$('moreBtn')?.addEventListener('click', () => $('moreDialog')?.showModal());
+$('moreCloseBtn')?.addEventListener('click', closeMore);
+$('moreNewChatBtn')?.addEventListener('click', () => { closeMore(); newChat(); });
+$('moreToolsBtn')?.addEventListener('click', () => {
+  closeMore();
   const section = $('toolsSection');
   const show = section.classList.contains('hidden');
   section.classList.toggle('hidden', !show);
-  $('quickToolsBtn').setAttribute('aria-expanded', String(show));
   if (show) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
-$('quickPromptsBtn')?.addEventListener('click', () => {
+$('morePromptsBtn')?.addEventListener('click', () => {
+  closeMore();
   const section = $('promptLibrary');
   const show = section.classList.contains('hidden');
   section.classList.toggle('hidden', !show);
-  $('quickPromptsBtn').setAttribute('aria-expanded', String(show));
   if (show) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
+$('modelSwitch')?.addEventListener('change', (event) => {
+  const [provider, ...rest] = String(event.target.value).split('|');
+  switchModel(provider, rest.join('|'));
+});
+renderModelSwitch();
 $('messageInput').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('composer').requestSubmit();
 });
@@ -2460,18 +2580,18 @@ let deferredInstallPrompt = null;
 window.addEventListener('beforeinstallprompt', (event) => {
   event.preventDefault();
   deferredInstallPrompt = event;
-  for (const id of ['installBtn', 'welcomeInstallBtn', 'quickInstallBtn']) {
-    if ($(id)) $(id).textContent = '📲 ثبّت خادمي على موبايلك';
+  for (const id of ['installBtn', 'welcomeInstallBtn']) {
+    if ($(id)) $(id).textContent = 'ثبّت خادمي على موبايلك';
   }
 });
 window.addEventListener('appinstalled', () => {
   deferredInstallPrompt = null;
-  for (const id of ['installBtn', 'welcomeInstallBtn', 'quickInstallBtn']) {
+  for (const id of ['installBtn', 'welcomeInstallBtn']) {
     if ($(id)) $(id).textContent = 'خادمي متثبت ✓';
   }
 });
 if (window.matchMedia('(display-mode: standalone)').matches) {
-  for (const id of ['installBtn', 'welcomeInstallBtn', 'quickInstallBtn']) $(id)?.classList.add('hidden');
+  for (const id of ['installBtn', 'welcomeInstallBtn']) $(id)?.classList.add('hidden');
 }
 async function installApp() {
   if (window.matchMedia('(display-mode: standalone)').matches) {
@@ -2489,7 +2609,7 @@ async function installApp() {
     ? 'عشان تثبّت خادمي على آيفون:\n1) دوس زر المشاركة تحت في Safari.\n2) اختار «إضافة إلى الشاشة الرئيسية».\n3) دوس «إضافة».\nلازم تكون فاتح لينك خادمي العام الآمن (HTTPS).'
     : 'عشان تثبّت خادمي:\n1) دوس النقط اللي فوق في المتصفح.\n2) اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».\n3) دوس «تثبيت».\nلازم تكون فاتح لينك خادمي العام الآمن (HTTPS).');
 }
-for (const id of ['installBtn', 'welcomeInstallBtn', 'quickInstallBtn']) {
+for (const id of ['installBtn', 'welcomeInstallBtn']) {
   $(id)?.addEventListener('click', installApp);
 }
 
@@ -2504,15 +2624,18 @@ async function fileToBase64(file) {
 }
 function blobToBase64(blob) { return fileToBase64(blob); }
 function keyForProvider(providerId) {
-  // Session key belongs to the provider chosen in settings. If the media
-  // action needs another provider, send no session key; the server may use
-  // the user's encrypted saved key for that provider instead.
-  return settings().provider === providerId ? (sessionStorage.getItem(SS_KEY) || '') : '';
+  // Keys are stored per provider in this session, so a key is only ever
+  // sent to its own provider. The server may also use an encrypted saved
+  // key for that provider.
+  return getSessionKey(providerId);
 }
 function updateComposerReady() {
   const input = $('messageInput');
   const ready = Boolean(input.value.trim() || pendingAttachment);
+  const recording = document.body.classList.contains('recording');
   $('sendBtn').classList.toggle('ready', ready);
+  $('sendBtn').classList.toggle('hidden', !ready || recording);
+  $('recordBtn').classList.toggle('hidden', ready && !recording);
   input.style.height = 'auto';
   input.style.height = `${Math.min(input.scrollHeight, 160)}px`;
 }
@@ -2581,7 +2704,7 @@ $('analyzeImageBtn').addEventListener('click', async (event) => {
       const { provider, model } = settings();
       return api('/api/media/image', {
         provider, model, mode, question,
-        apiKey: sessionStorage.getItem(SS_KEY) || '',
+        apiKey: getSessionKey(),
         images: [{
           name: mediaImageFile.name, mimeType: mediaImageFile.type,
           dataBase64: await fileToBase64(mediaImageFile),
@@ -2655,7 +2778,7 @@ async function transcribeBlob(blob, { name, durationSeconds, language }) {
 }
 $('transcribeAudioBtn').addEventListener('click', async (event) => {
   try {
-    if (!mediaAudioFile) throw new Error('اختار ملف صوت الأول، أو سجّل من زر الريكورد الكبير تحت.');
+    if (!mediaAudioFile) throw new Error('اختار ملف صوت الأول، أو سجّل من الميكروفون تحت.');
     if (mediaAudioFile.size > 10 * 1024 * 1024) throw new Error('ملف الصوت أكبر من 10MB. اختار ملف أصغر أو قسّمه.');
     addMessage('user', `🎙 فرّغ الصوت ده لنص: ${mediaAudioFile.name}`);
     const d = await withButton(event.currentTarget, 'جارٍ تفريغ الصوت…', () => transcribeBlob(mediaAudioFile, {
@@ -2737,7 +2860,7 @@ $('analyzeVideoBtn').addEventListener('click', async (event) => {
       return api('/api/media/image', {
         provider, model, mode: 'describe',
         question: `${question}\nدي ${frames.length} لقطات من فيديو بالترتيب الزمني (${frames.map((f) => f.name).join('، ')}). اشرح اللي بيحصل واذكر رقم اللقطة، وقول صراحة إن ده من لقطات ثابتة مش الفيديو كله.`,
-        apiKey: sessionStorage.getItem(SS_KEY) || '',
+        apiKey: getSessionKey(),
         images: frames.map(({ name, mimeType, dataBase64 }) => ({ name, mimeType, dataBase64 })),
       });
     });
@@ -2805,7 +2928,7 @@ $('explainBtn').addEventListener('click', async (event) => {
       sourceLabel: $('explainSource').value.trim(),
       sourceUrl: $('explainUrl').value.trim(),
       provider, model,
-      apiKey: sessionStorage.getItem(SS_KEY) || '',
+      apiKey: getSessionKey(),
       profile: localStorage.getItem(LS_PROFILE) || '',
     }));
     addMessage('assistant', d.explained
@@ -2825,9 +2948,10 @@ const recordState = {
 function setRecordUi(state, message) {
   $('recordPanel').classList.toggle('hidden', state === 'idle');
   $('recordBtn').classList.toggle('recording', state === 'recording');
-  $('recordBtn').innerHTML = state === 'recording'
-    ? '<span aria-hidden="true">⏹</span><span>بيسجّل…</span>'
-    : '<span aria-hidden="true">🎙</span><span>ريكورد</span>';
+  $('recordBtn').textContent = state === 'recording' ? '⏹' : '🎙';
+  $('recordBtn').setAttribute('aria-label', state === 'recording' ? 'إيقاف الريكورد' : 'سجّل ريكورد بصوتك');
+  document.body.classList.toggle('recording', state === 'recording');
+  updateComposerReady();
   $('recordStopBtn').classList.toggle('hidden', state !== 'recording');
   $('recordSendBtn').classList.toggle('hidden', state !== 'ready');
   $('recordCancelBtn').classList.toggle('hidden', state === 'idle');
@@ -2851,7 +2975,7 @@ function clearRecord(message) {
   const preview = $('recordPreview');
   preview.classList.add('hidden');
   preview.removeAttribute('src');
-  setRecordUi('idle', message || 'دوس زر الريكورد الكبير عشان تسجّل صوتك.');
+  setRecordUi('idle', message || 'دوس الميكروفون عشان تسجّل.');
 }
 async function startRecording() {
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
@@ -2939,7 +3063,7 @@ async function sendChatText(text) {
 }
 async function sendRecording() {
   if (!recordState.blob) {
-    setRecordUi('ready', 'مفيش ريكورد جاهز للإرسال. دوس زر الريكورد وسجّل الأول.');
+    setRecordUi('ready', 'مفيش ريكورد جاهز للإرسال. دوس الميكروفون وسجّل الأول.');
     $('recordSendBtn').classList.add('hidden');
     return;
   }
@@ -2966,7 +3090,7 @@ async function sendRecording() {
         return;
       }
     }
-    clearRecord('الريكورد اتبعت واتفرّغ. دوس ريكورد لو عايز تسجّل تاني.');
+    clearRecord('الريكورد اتبعت واتفرّغ. دوس الميكروفون لو عايز تسجّل تاني.');
     $('recordPanel').classList.remove('hidden');
     $('recordStatus').textContent = `نص الريكورد: ${transcript}`;
     try {
@@ -2987,11 +3111,11 @@ $('recordStopBtn').addEventListener('click', stopRecording);
 $('recordSendBtn').addEventListener('click', sendRecording);
 $('recordCancelBtn').addEventListener('click', () => {
   if (recordState.recorder && recordState.recorder.state === 'recording') {
-    recordState.recorder.onstop = () => clearRecord('اتلغى الريكورد. دوس زر الريكورد لو عايز تسجّل من تاني.');
+    recordState.recorder.onstop = () => clearRecord('اتلغى الريكورد. دوس الميكروفون لو عايز تسجّل من تاني.');
     recordState.recorder.stop();
     stopRecordTracks();
   } else {
-    clearRecord('اتلغى الريكورد. دوس زر الريكورد لو عايز تسجّل من تاني.');
+    clearRecord('اتلغى الريكورد. دوس الميكروفون لو عايز تسجّل من تاني.');
   }
 });
 

@@ -159,7 +159,7 @@ test('health reports phase 6 media and source configuration without secrets', as
   const res = await originalFetch(`${base}/api/health`);
   const data = await res.json();
   assert.equal(data.phase, 6);
-  assert.equal(data.version, '1.3.0');
+  assert.equal(data.version, '1.4.0');
   assert.deepEqual(data.media.imageGeneration, ['gemini', 'together']);
   assert.equal(data.religiousSources.quranFoundationConfigured, false);
   assert.equal(data.religiousSources.sunnahConfigured, false);
@@ -180,8 +180,7 @@ test('UI: bottom composer bar, big record/file/send buttons, media tabs', async 
     'id="recordBtn"', '🎙', 'ريكورد', 'id="recordPanel"',
     'id="recordStopBtn"', '⏹ إيقاف', 'id="recordSendBtn"', 'إرسال الريكورد',
     'id="recordCancelBtn"', 'إلغاء', 'id="recordPreview"',
-    'إذن الميكروفون', 'دوس «سماح»', 'اسمع الريكورد', 'مش هيضيع',
-    'id="messageInput"', 'id="sendBtn"', 'إرسال ➤',
+    'id="messageInput"', 'id="sendBtn"', '➤', 'اكتب رسالة…',
     'data-tool="media"', 'صور وصوت وفيديو', 'data-tool="translate"',
     'data-tool="sources"', 'قرآن وحديث وشرح',
     'id="mediaImageInput"', 'id="analyzeImageBtn"', 'id="generateImageBtn"',
@@ -197,15 +196,20 @@ test('UI: bottom composer bar, big record/file/send buttons, media tabs', async 
     'MediaRecorder', 'getUserMedia', 'SpeechRecognition',
     'recordState.blob', 'الريكورد لسه موجود هنا',
     'extractVideoFrames', 'updateComposerReady', 'populateVoices',
+    'إذن الميكروفون', 'دوس «سماح»', 'اسمعه من مشغّل الصوت',
   ]) {
     assert.ok(js.includes(needle), `missing in app.js: ${needle}`);
   }
   const css = await (await originalFetch(`${base}/styles.css`)).text();
   assert.match(css, /\.composer\{position:sticky;bottom:/);
-  assert.match(css, /\.composer-icon-btn\{[^}]*min-height:56px/);
+  assert.match(css, /\.composer-round-btn\{[^}]*width:48px/);
   assert.match(css, /\.composer-send-btn\.ready/);
-  for (const text of ['مساعدك العام في كل حاجة', 'id="suggestions"', 'دراسة', 'شغل', 'بيت', 'سفر', 'صحة عامة', 'من غير تشخيص', 'فلوس', 'كتابة', 'برمجة', 'بحث بمصادر', 'ملفات وتصدير', 'صور وصوت وفيديو', 'دين من مصدر موثق', 'جودة الإجابة تعتمد على الموديل والمفتاح']) {
-    assert.ok(html.includes(text), `missing general suggestion: ${text}`);
+  for (const text of ['id="suggestions"', 'اشرح لي', 'اكتب لي', 'خطّط لي', 'ابحث بمصادر']) {
+    assert.ok(html.includes(text), `missing simple suggestion: ${text}`);
+  }
+  // Capabilities moved behind المزيد, not deleted.
+  for (const text of ['id="moreDialog"', 'id="toolsSection"', 'صور وصوت وفيديو', 'قرآن وحديث وشرح']) {
+    assert.ok(html.includes(text), `missing capability behind المزيد: ${text}`);
   }
   assert.doesNotMatch(html, /أذكى من/);
   assert.match(js, /#suggestions \.chip/);

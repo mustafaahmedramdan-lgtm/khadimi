@@ -16,33 +16,19 @@
 </head>
 <body>
   <header class="topbar">
-    <button id="menuBtn" class="icon-btn only-mobile" aria-label="فتح المحادثات">☰</button>
+    <button id="menuBtn" class="icon-btn" type="button" aria-label="المحادثات والمشاريع">☰</button>
     <div class="brand">
-      <img src="/icon.svg" alt="" width="34" height="34">
-      <div>
-        <strong>خادمي</strong>
-        <small>مساعدك العام · نسخة 1.3.0</small>
-      </div>
+      <img src="/icon.svg" alt="" width="32" height="32">
+      <strong>خادمي</strong>
     </div>
-    <div class="top-actions">
-      <span id="modeBadge" class="badge warn">لسه مفيش مفتاح</span>
-      <button id="installBtn" class="btn secondary" type="button">ثبّت خادمي</button>
-      <button id="wizardShowBtn" class="btn secondary" type="button">معالج البداية</button>
-      <button id="accountBtn" class="btn secondary" type="button">حسابي</button>
-      <button id="easyModeBtn" class="btn secondary" type="button" aria-pressed="false">الوضع السهل</button>
-      <button id="settingsBtn" class="btn secondary" type="button">الإعدادات</button>
-    </div>
+    <label class="model-switch">
+      <span class="sr-only">بدّل النموذج</span>
+      <select id="modelSwitch" aria-label="بدّل النموذج"></select>
+    </label>
+    <button id="moreBtn" class="btn secondary more-btn" type="button" aria-haspopup="dialog">المزيد ⋮</button>
   </header>
+  <p id="modelKeyHint" class="model-key-hint hidden" role="status"></p>
 
-  <nav class="quickbar" aria-label="وصول سريع">
-    <button id="quickNewChatBtn" class="quick-btn" type="button">➕ محادثة جديدة</button>
-    <button id="quickChatsBtn" class="quick-btn" type="button">💬 محادثاتي ومشاريعي</button>
-    <button id="quickSearchBtn" class="quick-btn" type="button">🔎 ابحث في محادثاتي</button>
-    <button id="quickToolsBtn" class="quick-btn" type="button" aria-expanded="false">🧰 الأدوات</button>
-    <button id="quickPromptsBtn" class="quick-btn" type="button" aria-expanded="false">✨ أوامر جاهزة</button>
-    <button id="quickInstallBtn" class="quick-btn" type="button">📲 ثبّت التطبيق</button>
-    <button id="quickSettingsBtn" class="quick-btn" type="button">⚙️ الإعدادات</button>
-  </nav>
   <div id="sidebarBackdrop" class="sidebar-backdrop hidden" aria-hidden="true"></div>
 
   <div class="layout">
@@ -77,26 +63,23 @@
         <button id="printBtn" class="btn secondary" type="button">طباعة / PDF</button>
         <button id="deleteChatBtn" class="btn danger" type="button">حذف المحادثة</button>
       </div>
-      <p class="hint" id="storageHint">انت دلوقتي زائر: محادثاتك على الجهاز ده بس. اعمل حساب من زر «حسابي» عشان محادثاتك وذاكرتك ومشاريعك تتحفظ على الخادم ومعزولة عن غيرك.</p>
+      <p class="hint" id="storageHint">انت دلوقتي زائر: محادثاتك على الجهاز ده بس. اعمل حساب من «المزيد» ثم «حسابي» عشان محادثاتك وذاكرتك ومشاريعك تتحفظ على الخادم ومعزولة عن غيرك.</p>
     </aside>
 
     <main class="main">
-      <section id="welcome" class="card welcome" aria-label="أهلًا بيك في خادمي">
+      <section id="welcome" class="welcome" aria-label="أهلًا بيك في خادمي">
         <img class="welcome-icon" src="/icon.svg" alt="" width="72" height="72">
-        <h1>أهلًا بيك في خادمي 👋</h1>
-        <p>مساعدك العام في كل حاجة. دوس زر واحد وابدأ اتكلم على طول، زي أي تطبيق محادثة.</p>
+        <h1>أهلًا بيك في خادمي</h1>
         <p id="authBanner" class="hint auth-banner hidden" role="status"></p>
+        <button id="guestStartBtn" class="btn primary full big-btn" type="button">ابدأ كزائر على طول</button>
         <a id="googleLoginBtn" class="btn google-btn full" href="/api/auth/google/start">
           <span class="google-g" aria-hidden="true">G</span> الدخول بحساب جوجل
         </a>
-        <p id="googleHint" class="hint">هتختار حساب جوجل بتاعك، وبعدين ترجع هنا على طول. خادمي مش بياخد كلمة سر جوجل.</p>
-        <button id="guestStartBtn" class="btn primary full big-btn" type="button">ابدأ كزائر على طول</button>
-        <p class="hint">كزائر، محادثاتك هتقعد على الجهاز ده بس. بالدخول، محادثاتك وذاكرتك ومشاريعك تتحفظ في حسابك وتشوفها من أي جهاز.</p>
-        <button id="welcomeInstallBtn" class="btn secondary full big-btn" type="button">📲 ثبّت خادمي على موبايلك</button>
-        <p class="hint">التثبيت بيحط أيقونة خادمي على شاشة موبايلك، فتفتحه بضغطة واحدة زي أي تطبيق. لو المتصفح ما عرضش التثبيت، هندلّك على الخطوة البسيطة.</p>
+        <p id="googleHint" class="hint hidden"></p>
+        <button id="welcomeInstallBtn" class="text-btn" type="button">ثبّت خادمي على موبايلك</button>
       </section>
 
-      <section id="wizard" class="card wizard" aria-label="معالج البداية البسيط">
+      <section id="wizard" class="card wizard hidden" aria-label="معالج البداية البسيط">
         <div class="wizard-head">
           <strong>ابدأ من هنا — 3 خطوات بس</strong>
           <button id="wizardHideBtn" class="btn secondary" type="button">إخفاء</button>
@@ -140,31 +123,17 @@
           <article class="compare-card"><h3 id="compareFallbackTitle">الشركة البديلة</h3><div id="compareFallbackBody"></div></article>
         </div>
       </section>
-      <section id="suggestions" class="suggestions card" aria-label="اقتراحات بداية">
-        <strong>عايز تبدأ بإيه؟ دوس على أي واحدة وعدّل الكلام على مزاجك قبل الإرسال:</strong>
+      <section id="suggestions" class="suggestions" aria-label="اقتراحات بداية">
         <div class="chips">
-          <button type="button" class="chip" data-prompt="اشرح لي درس النهاردة ببساطة وبأمثلة، واسألني أسئلة عشان تتأكد إني فهمت: ">📚 دراسة</button>
-          <button type="button" class="chip" data-prompt="ساعدني أرتّب شغلي النهاردة خطوة خطوة: ">💼 شغل</button>
-          <button type="button" class="chip" data-prompt="عايز فكرة عملية للبيت أو وصفة بسيطة بالمكونات اللي عندي: ">🏠 بيت</button>
-          <button type="button" class="chip" data-prompt="خطّط لي رحلة بسيطة وقول لي التكلفة التقريبية والأماكن: ">✈️ سفر</button>
-          <button type="button" class="chip" data-prompt="عندي سؤال صحي عام، عايز معلومة عامة بسيطة من غير تشخيص، وقول لي إمتى لازم أروح لدكتور: ">🩺 صحة عامة</button>
-          <button type="button" class="chip" data-prompt="ساعدني أرتّب مصاريفي وميزانيتي الشهر ده ببساطة: ">💰 فلوس</button>
-          <button type="button" class="chip" data-prompt="اكتب لي نصًا بسيطًا أو عدّل النص ده وخليه أوضح: ">✍️ كتابة</button>
-          <button type="button" class="chip" data-prompt="ساعدني في كود أو اشرح لي خطأ برمجي ببساطة: ">💻 برمجة</button>
-          <button type="button" class="chip" data-tool-target="web">🔎 بحث بمصادر</button>
-          <button type="button" class="chip" id="deepResearchChip">🧭 بحث عميق موثق</button>
-          <button type="button" class="chip" id="dailySummaryChip">🗞️ ملخصي اليومي</button>
-          <button type="button" class="chip" data-prompt="هرفع ملف بالمشبك اللي تحت، لخّصه لي ببساطة وبعدين صدّره بالصيغة اللي أقولك عليها: ">📄 ملفات وتصدير</button>
-          <button type="button" class="chip" data-tool-target="media">🖼️ صور وصوت وفيديو</button>
-          <button type="button" class="chip" data-tool-target="translate">🌐 ترجمة</button>
-          <button type="button" class="chip" data-tool-target="sources">📖 دين من مصدر موثق</button>
+          <button type="button" class="chip" data-prompt="اشرح لي ببساطة وبمثال: ">اشرح لي</button>
+          <button type="button" class="chip" data-prompt="اكتب لي: ">اكتب لي</button>
+          <button type="button" class="chip" data-prompt="اعمل لي خطة خطوة خطوة لـ: ">خطّط لي</button>
+          <button type="button" class="chip" data-tool-target="web">ابحث بمصادر</button>
         </div>
-        <p class="hint">خادمي مساعد عام، مش متخصص في حاجة واحدة. جودة الإجابة تعتمد على الموديل والمفتاح اللي تختاره، وفي الصحة معلومة عامة بس من غير تشخيص.</p>
       </section>
 
       <section id="promptLibrary" class="suggestions card hidden" aria-label="مكتبة أوامر جاهزة">
-        <strong>مكتبة أوامر جاهزة بضغطة واحدة:</strong>
-        <p class="hint">دوس أي أمر وهنملأ مكان الكتابة بقالب عربي بسيط. عدّله على مزاجك وبعدين دوس إرسال.</p>
+        <strong>أوامر جاهزة</strong>
         <div class="chips">
           <button type="button" class="chip prompt-chip" data-prompt="ساعدني أعمل سيرة ذاتية (CV) بسيطة وقوية. اسألني الأول عن اسمي وشغلي وخبرتي ومهاراتي، وبعدين رتّبها بعناوين واضحة من غير ما تخترع خبرة ما قلتهاش.">📄 اعمل CV</button>
           <button type="button" class="chip prompt-chip" data-prompt="اكتب لي إيميل مهذب وواضح. اسألني: لمين؟ وعايز أقول إيه؟ والنبرة رسمية ولا بسيطة؟ وبعدين ادّيني نسخة جاهزة ونسخة أقصر.">✉️ اكتب إيميل</button>
@@ -176,6 +145,8 @@
           <button type="button" class="chip prompt-chip" data-prompt="ساعدني في الكود أو الخطأ ده: اشرح السبب ببساطة، وادّيني الإصلاح خطوة خطوة ومثال تجربة صغير، ونبّهني لأي خطر على البيانات: ">💻 ساعدني في كود</button>
           <button type="button" class="chip prompt-chip" data-prompt="حلّل البيانات اللي هرفعها أو ألصقها: أهم الأرقام، الاتجاهات، القيم الشاذة، واقتراح رسم بسيط. ما تخترعش أرقام مش موجودة: ">📊 حلّل بيانات</button>
           <button type="button" class="chip prompt-chip" data-prompt="ساعدني أقرر بين الاختيارات دي: قارن المزايا والعيوب والتكلفة والمخاطر، واسألني عن ظروفي قبل الترشيح النهائي: ">⚖️ ساعدني أقرر</button>
+          <button type="button" class="chip" id="deepResearchChip">🧭 بحث عميق موثق</button>
+          <button type="button" class="chip" id="dailySummaryChip">🗞️ ملخصي اليومي</button>
         </div>
       </section>
 
@@ -556,43 +527,55 @@
         <p id="toolHint" class="hint">بحث متوازٍ من OpenAlex وCrossref وarXiv وPubMed وSemantic Scholar، مع روابط وإزالة تكرار. قد تفشل بعض المصادر فتظهر كخطأ صريح.</p>
       </section>
 
-      <form id="composer" class="composer card" aria-label="شريط الكتابة">
+      <form id="composer" class="composer" aria-label="شريط الكتابة">
         <div id="attachmentInfo" class="attachment-info hidden"></div>
         <div id="imagePreview" class="image-preview hidden"></div>
         <section id="recordPanel" class="record-panel hidden" aria-label="الريكورد">
-          <p id="recordStatus" class="record-status" role="status">دوس زر الريكورد الكبير عشان تسجّل صوتك.</p>
-          <p class="hint">لو المتصفح طلب إذن الميكروفون، دوس «سماح» عشان نعرف نسجّل. لو رفضت أو الإذن اتقفل، افتح إعدادات الموقع في المتصفح واسمح بالميكروفون، أو ارفع ملف صوت من زر المشبك. صوتك مش بيتحفظ على خادم خادمي.</p>
+          <p id="recordStatus" class="record-status" role="status">دوس الميكروفون عشان تسجّل.</p>
           <audio id="recordPreview" class="media-player hidden" controls></audio>
           <div class="record-actions">
             <button id="recordStopBtn" class="btn danger big-btn hidden" type="button">⏹ إيقاف</button>
             <button id="recordSendBtn" class="btn primary big-btn hidden" type="button">إرسال الريكورد</button>
             <button id="recordCancelBtn" class="btn secondary big-btn hidden" type="button">إلغاء</button>
           </div>
-          <p class="hint">اسمع الريكورد قبل ما تبعته من مشغّل الصوت اللي فوق. بعد الإرسال هنفرّغه لنص ونعرضه لك، ولو التفريغ فشل الريكورد هيفضل هنا ومش هيضيع.</p>
         </section>
-        <div class="composer-extra-actions">
-          <button id="compareBtn" class="btn secondary" type="button">قارن بين موديلين</button>
-          <button id="reviewBtn" class="btn secondary" type="button">راجع الرد</button>
-          <button id="stopStreamBtn" class="btn danger hidden" type="button">إيقاف الرد</button>
-          <span class="hint">المقارنة بتسأل شركتك الأساسية والبديلة مع بعض وبتستهلك من حد الشركتين. المراجعة بتراجع آخر رد بمفتاحك.</span>
-        </div>
+        <button id="stopStreamBtn" class="btn danger hidden" type="button">إيقاف الرد</button>
         <div class="composer-bar">
-          <label class="btn secondary file-label composer-icon-btn" title="ابعت ملف أو صورة أو صوت أو فيديو">
-            <span aria-hidden="true">📎</span><span>ملفات</span>
+          <label class="composer-round-btn file-label" title="ابعت ملف أو صورة أو صوت أو فيديو" aria-label="مرفقات">
+            <span aria-hidden="true">📎</span>
             <input id="fileInput" type="file" hidden
               accept=".txt,.md,.csv,.json,.xml,.pdf,.docx,.xlsx,.pptx,text/plain,text/markdown,text/csv,application/json,application/xml,application/pdf,image/*,audio/*,video/*">
           </label>
-          <button id="recordBtn" class="btn secondary composer-icon-btn record-main-btn" type="button" aria-label="سجّل ريكورد بصوتك">
-            <span aria-hidden="true">🎙</span><span>ريكورد</span>
-          </button>
           <label class="sr-only" for="messageInput">رسالتك</label>
-          <textarea id="messageInput" rows="2" placeholder="اكتب هنا… أو سجّل ريكورد 🎙"></textarea>
-          <button id="sendBtn" class="btn primary composer-send-btn" type="submit" aria-label="إرسال الرسالة">إرسال ➤</button>
+          <textarea id="messageInput" rows="1" placeholder="اكتب رسالة…"></textarea>
+          <button id="recordBtn" class="composer-round-btn record-main-btn" type="button" aria-label="سجّل ريكورد بصوتك">🎙</button>
+          <button id="sendBtn" class="composer-round-btn composer-send-btn hidden" type="submit" aria-label="إرسال الرسالة">➤</button>
         </div>
-        <span class="hint composer-hint">📎 ملفات وصور وصوت وفيديو · 🎙 ريكورد بصوتك · إرسال لما تخلص كتابة</span>
       </form>
     </main>
   </div>
+
+  <dialog id="moreDialog" class="settings more-dialog" aria-label="المزيد">
+    <div class="settings-inner">
+      <div class="settings-head">
+        <h2>المزيد</h2>
+        <button id="moreCloseBtn" class="icon-btn" type="button" aria-label="إغلاق">✕</button>
+      </div>
+      <nav class="more-list" aria-label="كل حاجة تانية">
+        <button id="moreNewChatBtn" class="btn secondary full" type="button">➕ محادثة جديدة</button>
+        <button id="moreToolsBtn" class="btn secondary full" type="button">🧰 الأدوات والبحث والملفات</button>
+        <button id="morePromptsBtn" class="btn secondary full" type="button">✨ أوامر جاهزة</button>
+        <button id="compareBtn" class="btn secondary full" type="button">قارن بين موديلين</button>
+        <button id="reviewBtn" class="btn secondary full" type="button">راجع آخر رد</button>
+        <button id="wizardShowBtn" class="btn secondary full" type="button">🔑 ضبط مفتاحي (معالج البداية)</button>
+        <button id="settingsBtn" class="btn secondary full" type="button">⚙️ الإعدادات والموديل والمفتاح</button>
+        <button id="accountBtn" class="btn secondary full" type="button">حسابي</button>
+        <button id="easyModeBtn" class="btn secondary full" type="button" aria-pressed="false">الوضع السهل</button>
+        <button id="installBtn" class="btn secondary full" type="button">📲 ثبّت خادمي على موبايلك</button>
+      </nav>
+      <p class="hint">المشاريع والمحادثات القديمة والبحث فيها من زر ☰ فوق.</p>
+    </div>
+  </dialog>
 
   <dialog id="settingsDialog" class="settings">
     <form method="dialog" class="settings-inner">
