@@ -1,0 +1,31 @@
+# Render Blueprint for Khadimi's free trial deployment.
+# Free instances sleep when idle and local SQLite data is ephemeral:
+# accounts/conversations can reset on redeploy or restart. No card is
+# required for the free web service; do not add a disk or paid plan here.
+services:
+  - type: web
+    name: khadimi
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    numInstances: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: KHADIMI_DB_PATH
+        value: /data/khadimi.sqlite
+      - key: COOKIE_SECURE
+        value: "1"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: KHADIMI_SECRET
+        generateValue: true
+      - key: APP_BASE_URL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
