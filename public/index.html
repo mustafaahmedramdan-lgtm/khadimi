@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="description" content="خادمي — مساعد عام في كل حاجة: دراسة وشغل وبيت وسفر وكتابة وبرمجة وبحث وملفات وصور وصوت، ودين من مصادر موثقة عند الطلب. بنظام مفتاحك الشخصي">
+  <title>خادمي</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon.svg">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="خادمي">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <button id="menuBtn" class="icon-btn only-mobile" aria-label="فتح المحادثات">☰</button>
+    <div class="brand">
+      <img src="/icon.svg" alt="" width="34" height="34">
+      <div>
+        <strong>خادمي</strong>
+        <small>مساعدك العام في كل حاجة · نسخة 1.2.0</small>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span id="modeBadge" class="badge warn">لسه مفيش مفتاح</span>
+      <button id="installBtn" class="btn secondary" type="button">ثبّت خادمي</button>
+      <button id="wizardShowBtn" class="btn secondary" type="button">معالج البداية</button>
+      <button id="accountBtn" class="btn secondary" type="button">حسابي</button>
+      <button id="easyModeBtn" class="btn secondary" type="button" aria-pressed="false">الوضع السهل</button>
+      <button id="settingsBtn" class="btn secondary" type="button">الإعدادات</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar" aria-label="المحادثات">
+      <button id="newChatBtn" class="btn primary full" type="button">+ محادثة جديدة</button>
+      <label class="field">
+        <span>المشروع (مجلد لتنظيم شغلك)</span>
+        <select id="projectFilter"><option value="">كل المحادثات</option></select>
+      </label>
+      <label class="field">
+        <span>حط المحادثة دي في مشروع</span>
+        <select id="chatProject"><option value="">من غير مشروع</option></select>
+      </label>
+      <label class="field">
+        <span>ابحث في كل محادثاتك القديمة</span>
+        <input id="searchChats" type="search" placeholder="ابحث بعنوان أو نص…">
+      </label>
+      <ul id="chatSearchResults" class="simple-list"></ul>
+      <div class="row">
+        <label class="field grow"><span>مشروع جديد لموضوع لوحده</span><input id="sidebarProjectName" type="text" placeholder="مثال: شغل المحل"></label>
+        <button id="sidebarCreateProjectBtn" class="btn secondary" type="button">اعمل مشروع</button>
+      </div>
+      <ul id="chatList" class="chat-list"></ul>
+      <div class="sidebar-actions">
+        <button id="exportMdBtn" class="btn secondary" type="button">تصدير Markdown</button>
+        <button id="exportJsonBtn" class="btn secondary" type="button">تصدير JSON</button>
+        <button id="exportDocxBtn" class="btn secondary" type="button">تصدير Word</button>
+        <button id="exportXlsxBtn" class="btn secondary" type="button">تصدير Excel</button>
+        <button id="exportPptxBtn" class="btn secondary" type="button">تصدير PowerPoint</button>
+        <button id="exportCsvBtn" class="btn secondary" type="button">تصدير CSV</button>
+        <button id="printBtn" class="btn secondary" type="button">طباعة / PDF</button>
+        <button id="deleteChatBtn" class="btn danger" type="button">حذف المحادثة</button>
+      </div>
+      <p class="hint" id="storageHint">انت دلوقتي زائر: محادثاتك على الجهاز ده بس. اعمل حساب من زر «حسابي» عشان محادثاتك وذاكرتك ومشاريعك تتحفظ على الخادم ومعزولة عن غيرك.</p>
+    </aside>
+
+    <main class="main">
+      <section id="welcome" class="card welcome" aria-label="أهلًا بيك في خادمي">
+        <h1>أهلًا بيك في خادمي 👋</h1>
+        <p>مساعدك العام في كل حاجة. ادخل وابدأ اتكلم على طول.</p>
+        <p id="authBanner" class="hint auth-banner hidden" role="status"></p>
+        <a id="googleLoginBtn" class="btn google-btn full" href="/api/auth/google/start">
+          <span class="google-g" aria-hidden="true">G</span> الدخول بحساب جوجل
+        </a>
+        <p id="googleHint" class="hint">هتختار حساب جوجل بتاعك، وبعدين ترجع هنا على طول. خادمي مش بياخد كلمة سر جوجل.</p>
+        <button id="guestStartBtn" class="btn secondary full" type="button">ابدأ كزائر</button>
+        <p class="hint">كزائر، محادثاتك هتقعد على الجهاز ده بس. بالدخول، محادثاتك وذاكرتك ومشاريعك تتحفظ في حسابك وتشوفها من أي جهاز.</p>
+      </section>
+
+      <section id="wizard" class="card wizard" aria-label="معالج البداية البسيط">
+        <div class="wizard-head">
+          <strong>ابدأ من هنا — 3 خطوات بس</strong>
+          <button id="wizardHideBtn" class="btn secondary" type="button">إخفاء</button>
+        </div>
+        <ol class="wizard-steps">
+          <li>
+            <label class="field"><span><b>١) اختار شركة مجانية</b> (المزود يعني الشركة اللي الذكاء بتاعها هيرد عليك)</span>
+              <select id="wizardProvider">
+                <option value="gemini">Google Gemini (جوجل)</option>
+                <option value="groq">Groq</option>
+                <option value="mistral">Mistral</option>
+                <option value="openrouter">OpenRouter</option>
+                <option value="together">Together AI</option>
+              </select>
+            </label>
+            <p class="hint">اخترنا لك أقوى موديل (عقل ذكاء) متاح مجانًا عند الشركة دي بحسب معرفتنا دلوقتي: <b id="wizardModel" dir="ltr"></b>. التوفر ممكن يتغير، وتقدر تغيّر الموديل من الإعدادات في أي وقت.</p>
+          </li>
+          <li>
+            <p class="hint">٢) دوس الرابط الرسمي ده، سجّل بنفسك، واعمل مفتاح وانسخه. (المفتاح كلمة سر صغيرة بتثبت إن الحساب حسابك؛ ما تبعتهوش لحد.)</p>
+            <p><a id="wizardKeyLink" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">افتح صفحة عمل المفتاح الرسمية</a></p>
+            <label class="field"><span><b>الصق مفتاحك هنا</b></span>
+              <input id="wizardKey" type="password" dir="ltr" autocomplete="off" placeholder="الصق المفتاح هنا">
+            </label>
+            <p class="hint">المفتاح بيقعد في جلسة متصفحك بس، ومش بيتحفظ على الخادم. لو الشركة طلبت فلوس أو كارت، وقّف واختار شركة تانية؛ إحنا بنستخدم الطرق المجانية الرسمية بس.</p>
+            <button id="wizardSaveBtn" class="btn primary" type="button">احفظ المفتاح</button>
+            <span id="wizardStatus" class="hint" role="status"></span>
+          </li>
+          <li>
+            <p class="hint"><b>٣) جرّب رسالة</b> — دوس الزر وهنبعت رسالة تجربة صغيرة.</p>
+            <button id="wizardTryBtn" class="btn secondary" type="button">ابعت رسالة تجربة</button>
+          </li>
+        </ol>
+      </section>
+
+      <section id="messages" class="messages" aria-live="polite"></section>
+      <section id="comparePanel" class="card compare-panel hidden" aria-label="مقارنة ردين">
+        <div class="wizard-head"><strong>قارن بين موديلين</strong><button id="compareCloseBtn" class="btn secondary" type="button">اقفل المقارنة</button></div>
+        <p id="compareWarning" class="hint"></p>
+        <div class="compare-grid">
+          <article class="compare-card"><h3 id="comparePrimaryTitle">الشركة الأساسية</h3><div id="comparePrimaryBody"></div></article>
+          <article class="compare-card"><h3 id="compareFallbackTitle">الشركة البديلة</h3><div id="compareFallbackBody"></div></article>
+        </div>
+      </section>
+      <section id="suggestions" class="suggestions card" aria-label="اقتراحات بداية">
+        <strong>عايز تبدأ بإيه؟ دوس على أي واحدة وعدّل الكلام على مزاجك قبل الإرسال:</strong>
+        <div class="chips">
+          <button type="button" class="chip" data-prompt="اشرح لي درس النهاردة ببساطة وبأمثلة، واسألني أسئلة عشان تتأكد إني فهمت: ">📚 دراسة</button>
+          <button type="button" class="chip" data-prompt="ساعدني أرتّب شغلي النهاردة خطوة خطوة: ">💼 شغل</button>
+          <button type="button" class="chip" data-prompt="عايز فكرة عملية للبيت أو وصفة بسيطة بالمكونات اللي عندي: ">🏠 بيت</button>
+          <button type="button" class="chip" data-prompt="خطّط لي رحلة بسيطة وقول لي التكلفة التقريبية والأماكن: ">✈️ سفر</button>
+          <button type="button" class="chip" data-prompt="عندي سؤال صحي عام، عايز معلومة عامة بسيطة من غير تشخيص، وقول لي إمتى لازم أروح لدكتور: ">🩺 صحة عامة</button>
+          <button type="button" class="chip" data-prompt="ساعدني أرتّب مصاريفي وميزانيتي الشهر ده ببساطة: ">💰 فلوس</button>
+          <button type="button" class="chip" data-prompt="اكتب لي نصًا بسيطًا أو عدّل النص ده وخليه أوضح: ">✍️ كتابة</button>
+          <button type="button" class="chip" data-prompt="ساعدني في كود أو اشرح لي خطأ برمجي ببساطة: ">💻 برمجة</button>
+          <button type="button" class="chip" data-tool-target="web">🔎 بحث بمصادر</button>
+          <button type="button" class="chip" id="deepResearchChip">🧭 بحث عميق موثق</button>
+          <button type="button" class="chip" id="dailySummaryChip">🗞️ ملخصي اليومي</button>
+          <button type="button" class="chip" data-prompt="هرفع ملف بالمشبك اللي تحت، لخّصه لي ببساطة وبعدين صدّره بالصيغة اللي أقولك عليها: ">📄 ملفات وتصدير</button>
+          <button type="button" class="chip" data-tool-target="media">🖼️ صور وصوت وفيديو</button>
+          <button type="button" class="chip" data-tool-target="translate">🌐 ترجمة</button>
+          <button type="button" class="chip" data-tool-target="sources">📖 دين من مصدر موثق</button>
+        </div>
+        <p class="hint">خادمي مساعد عام، مش متخصص في حاجة واحدة. جودة الإجابة تعتمد على الموديل والمفتاح اللي تختاره، وفي الصحة معلومة عامة بس من غير تشخيص.</p>
+      </section>
+
+      <section id="promptLibrary" class="suggestions card" aria-label="مكتبة أوامر جاهزة">
+        <strong>مكتبة أوامر جاهزة بضغطة واحدة:</strong>
+        <p class="hint">دوس أي أمر وهنملأ مكان الكتابة بقالب عربي بسيط. عدّله على مزاجك وبعدين دوس إرسال.</p>
+        <div class="chips">
+          <button type="button" class="chip prompt-chip" data-prompt="ساعدني أعمل سيرة ذاتية (CV) بسيطة وقوية. اسألني الأول عن اسمي وشغلي وخبرتي ومهاراتي، وبعدين رتّبها بعناوين واضحة من غير ما تخترع خبرة ما قلتهاش.">📄 اعمل CV</button>
+          <button type="button" class="chip prompt-chip" data-prompt="اكتب لي إيميل مهذب وواضح. اسألني: لمين؟ وعايز أقول إيه؟ والنبرة رسمية ولا بسيطة؟ وبعدين ادّيني نسخة جاهزة ونسخة أقصر.">✉️ اكتب إيميل</button>
+          <button type="button" class="chip prompt-chip" data-prompt="لخّص النص اللي هبعته في نقاط بسيطة: أهم فكرة، أهم 3 نقاط، وأي رقم أو تاريخ مهم. لو في معلومة ناقصة قول إنها ناقصة: ">🧾 لخّص</button>
+          <button type="button" class="chip prompt-chip" data-prompt="اشرح لي الموضوع ده بالمصري البسيط خطوة خطوة وبمثال من الحياة، وبعدين اسألني سؤال صغير عشان تتأكد إني فهمت: ">💡 اشرح ببساطة</button>
+          <button type="button" class="chip prompt-chip" data-prompt="ترجم النص ده ترجمة طبيعية سهلة، وحافظ على المعنى والأسماء والأرقام. لو في كلمة لها أكتر من معنى وضّحها: ">🌐 ترجم</button>
+          <button type="button" class="chip prompt-chip" data-prompt="اعمل لي خطة عملية خطوة خطوة للهدف ده، بالأولويات والوقت التقريبي والمخاطر وبديل لو حاجة وقفت: ">🗓️ اعمل خطة</button>
+          <button type="button" class="chip prompt-chip" data-prompt="اكتب تحليلًا طويلًا ومنظمًا عن الموضوع ده: مقدمة، عناوين فرعية، أدلة وأمثلة، وجهات نظر مختلفة، مخاطر أو حدود، وخلاصة عملية. ميّز بين الحقيقة والرأي وما تخترعش مصادر: ">✍️ كتابة وتحليل طويل</button>
+          <button type="button" class="chip prompt-chip" data-prompt="ساعدني في الكود أو الخطأ ده: اشرح السبب ببساطة، وادّيني الإصلاح خطوة خطوة ومثال تجربة صغير، ونبّهني لأي خطر على البيانات: ">💻 ساعدني في كود</button>
+          <button type="button" class="chip prompt-chip" data-prompt="حلّل البيانات اللي هرفعها أو ألصقها: أهم الأرقام، الاتجاهات، القيم الشاذة، واقتراح رسم بسيط. ما تخترعش أرقام مش موجودة: ">📊 حلّل بيانات</button>
+          <button type="button" class="chip prompt-chip" data-prompt="ساعدني أقرر بين الاختيارات دي: قارن المزايا والعيوب والتكلفة والمخاطر، واسألني عن ظروفي قبل الترشيح النهائي: ">⚖️ ساعدني أقرر</button>
+        </div>
+      </section>
+
+      <section class="tools card" aria-label="الأدوات">
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab active" data-tool="academic">بحث أكاديمي</button>
+          <button type="button" class="tab" data-tool="web">بحث ويب محدود</button>
+          <button type="button" class="tab" data-tool="read">قراءة رابط</button>
+          <button type="button" class="tab" data-tool="code">تنفيذ كود</button>
+          <button type="button" class="tab" data-tool="github">GitHub قراءة</button>
+          <button type="button" class="tab" data-tool="task">مهمة متعددة الخطوات</button>
+          <button type="button" class="tab" data-tool="ghwrite">GitHub كتابة مضبوطة</button>
+          <button type="button" class="tab" data-tool="media">صور وصوت وفيديو</button>
+          <button type="button" class="tab" data-tool="translate">ترجمة</button>
+          <button type="button" class="tab" data-tool="sources">قرآن وحديث وشرح</button>
+          <button type="button" class="tab" data-tool="quick">أدوات سريعة</button>
+          <button type="button" class="tab" data-tool="data">تحليل بيانات ورسوم</button>
+        </div>
+
+        <form id="toolForm" class="tool-form">
+          <div data-pane="academic web" class="pane">
+            <label class="field grow"><span id="searchLabel">عبارة البحث الأكاديمي</span>
+              <input id="toolQuery" type="text" placeholder="مثال: Arabic dialect speech recognition">
+            </label>
+          </div>
+          <div data-pane="read" class="pane hidden">
+            <label class="field grow"><span>رابط عام لقراءة نصه</span>
+              <input id="toolUrl" type="url" dir="ltr" placeholder="https://example.org/article">
+            </label>
+          </div>
+          <div data-pane="code" class="pane hidden code-pane">
+            <label class="field"><span>اللغة</span>
+              <select id="codeLang">
+                <option value="python">Python</option>
+                <option value="javascript">JavaScript</option>
+                <option value="typescript">TypeScript</option>
+                <option value="c">C</option>
+                <option value="c++">C++</option>
+                <option value="csharp">C#</option>
+                <option value="java">Java</option>
+                <option value="go">Go</option>
+                <option value="rust">Rust</option>
+                <option value="php">PHP</option>
+                <option value="ruby">Ruby</option>
+                <option value="swift">Swift</option>
+                <option value="kotlin">Kotlin</option>
+                <option value="bash">Bash</option>
+                <option value="r">R</option>
+                <option value="sqlite3">SQL (SQLite)</option>
+                <option value="nasm">Assembly (NASM)</option>
+              </select>
+            </label>
+            <label class="field grow"><span>الكود (حتى 50 ألف حرف، عبر Wandbox العام؛ Kotlin/Assembly تحتاج Piston ذاتي الاستضافة)</span>
+              <textarea id="codeText" dir="ltr" rows="6" spellcheck="false">print("مرحبًا من خادمي")</textarea>
+            </label>
+            <label class="field grow"><span>إدخال stdin (اختياري)</span>
+              <input id="codeStdin" dir="ltr" type="text">
+            </label>
+          </div>
+          <div data-pane="github" class="pane hidden">
+            <label class="field grow"><span>مستودع عام: owner/repo (قراءة فقط)</span>
+              <input id="toolRepo" type="text" dir="ltr" placeholder="octocat/Hello-World">
+            </label>
+          </div>
+          <div data-pane="task" class="pane hidden stack-pane">
+            <label class="field grow"><span>قالب جاهز (اختياري): اختار واحد وعدّل الكلام على مزاجك</span>
+              <select id="taskTemplate">
+                <option value="">من غير قالب</option>
+                <option value="deep">بحث عميق موثق بالمصادر والتعارض</option>
+                <option value="study">أذاكر موضوع وأفهمه بمصادر</option>
+                <option value="work">أرتّب خطة شغل أو مشروع</option>
+                <option value="compare">أقارن بين اختيارات قبل ما أقرر</option>
+                <option value="travel">أخطط رحلة بميزانية</option>
+                <option value="money">أرتّب مصاريف وميزانية</option>
+                <option value="code">أفهم كود أو أصلّح خطأ</option>
+              </select>
+            </label>
+            <label class="field grow"><span>عايز تعمل إيه؟ (هدف المهمة)</span>
+              <textarea id="taskGoal" rows="2" placeholder="مثال: ابحث أكاديميًا وويب عن التعرف على العامية المصرية ولخّص بالمصادر"></textarea>
+            </label>
+            <div class="checks" role="group" aria-label="خطوات المهمة">
+              <label><input type="checkbox" id="taskAcademic" checked> بحث أكاديمي</label>
+              <label><input type="checkbox" id="taskWeb"> بحث ويب محدود</label>
+              <label><input type="checkbox" id="taskRead"> قراءة رابط</label>
+              <label><input type="checkbox" id="taskCode"> تنفيذ كود</label>
+              <label><input type="checkbox" id="taskGithub"> قراءة GitHub</label>
+            </div>
+            <label class="field grow"><span>عبارة البحث (فارغة = عايز تعمل إيه؟ (هدف المهمة))</span>
+              <input id="taskQuery" type="text" placeholder="اختياري">
+            </label>
+            <label class="field grow"><span>رابط الصفحة اللي عايز تقراها</span>
+              <input id="taskUrl" type="url" dir="ltr" placeholder="https://example.org/article">
+            </label>
+            <label class="field grow"><span>روابط إضافية للبحث العميق (اختياري، كل رابط في سطر، لحد 3 روابط)</span>
+              <textarea id="deepUrls" dir="ltr" rows="2" placeholder="https://example.org/source-1"></textarea>
+            </label>
+            <label class="field grow"><span>مكان المشروع على GitHub (المستودع) بصيغة owner/repo</span>
+              <input id="taskRepo" type="text" dir="ltr" placeholder="octocat/Hello-World">
+            </label>
+            <div class="row">
+              <label class="field"><span>لغة البرمجة</span>
+                <select id="taskCodeLang">
+                  <option value="python">Python</option><option value="javascript">JavaScript</option>
+                  <option value="bash">Bash</option><option value="sqlite3">SQL</option>
+                </select>
+              </label>
+              <label class="field grow"><span>الكود اللي هيتنفذ</span>
+                <textarea id="taskCodeText" dir="ltr" rows="3" spellcheck="false">print("task step")</textarea>
+              </label>
+            </div>
+            <div class="row">
+              <button id="exportTaskMdBtn" class="btn secondary" type="button" disabled>نزّل سجل المهمة (ملف نصي Markdown)</button>
+              <button id="exportTaskJsonBtn" class="btn secondary" type="button" disabled>نزّل سجل المهمة (ملف بيانات JSON)</button>
+            </div>
+            <p class="hint">هنوريك الخطة وكل خطوة حصل فيها إيه. لو مفيش مفتاح (BYOK يعني مفتاحك الشخصي) مش هنخترع إجابة: هنعرض نتائج الأدوات ومصادرها زي ما هي.</p>
+            <div class="row">
+              <button id="backgroundTaskBtn" class="btn secondary" type="button">شغّلها في الخلفية وكمّل تصفح</button>
+              <button id="refreshJobsBtn" class="btn secondary" type="button">حدّث حالة مهام الخلفية</button>
+            </div>
+            <p class="hint">مهام الخلفية للمسجلين: بحث عميق أو مهمة متعددة الخطوات بتشتغل في طابور على الخادم. هنفكّرك جوه خادمي وبإشعار متصفح بإذنك لما تخلص وخادمي مفتوح؛ مفيش إشعار بعد قفل التطبيق تمامًا لسه. تقدر تلغي أي مهمة.</p>
+            <ul id="backgroundJobsList" class="simple-list"></ul>
+          </div>
+          <div data-pane="ghwrite" class="pane hidden stack-pane">
+            <div class="row">
+              <label class="field"><span>العملية</span>
+                <select id="ghAction">
+                  <option value="create-branch">عمل فرع جديد (نسخة شغل منفصلة)</option>
+                  <option value="upsert-file">عمل/تعديل ملف وحفظه (commit يعني حفظ تعديل)</option>
+                  <option value="create-pr">فتح طلب دمج تعديل (pull request)</option>
+                  <option value="comment-issue">تعليق على بلاغ/طلب (issue)</option>
+                  <option value="dispatch-workflow">تشغيل تلقائي (workflow)</option>
+                </select>
+              </label>
+              <label class="field grow"><span>مكان المشروع على GitHub (المستودع) owner/repo — لازم يكون مسموحًا به على الخادم</span>
+                <input id="ghRepo" type="text" dir="ltr" placeholder="owner/repo">
+              </label>
+            </div>
+            <div class="row">
+              <label class="field grow"><span>اسم الفرع اللي هتشتغل عليه</span>
+                <input id="ghBranch" type="text" dir="ltr" placeholder="feature/khadimi">
+              </label>
+              <label class="field grow"><span>الفرع الأساسي (base)</span>
+                <input id="ghBase" type="text" dir="ltr" value="main">
+              </label>
+            </div>
+            <label class="field grow"><span>مكان الملف واسمُه جوه المشروع</span>
+              <input id="ghPath" type="text" dir="ltr" placeholder="docs/notes.md">
+            </label>
+            <label class="field grow"><span>النص: محتوى الملف أو التعليق أو شرح طلب الدمج</span>
+              <textarea id="ghContent" rows="4"></textarea>
+            </label>
+            <div class="row">
+              <label class="field grow"><span>عنوان قصير للحفظ أو لطلب الدمج</span>
+                <input id="ghMessage" type="text" placeholder="docs: add notes">
+              </label>
+              <label class="field"><span>رقم البلاغ/الطلب (issue)</span>
+                <input id="ghIssue" type="number" min="1" dir="ltr">
+              </label>
+              <label class="field grow"><span>اسم ملف التشغيل التلقائي (workflow)</span>
+                <input id="ghWorkflow" type="text" dir="ltr" placeholder="ci.yml">
+              </label>
+            </div>
+            <div class="checks">
+              <label><input type="checkbox" id="ghDryRun" checked> معاينة بس من غير تنفيذ (dry-run) — ده الافتراضي الآمن</label>
+              <label><input type="checkbox" id="ghConfirm"> أنا متأكد: نفّذ العملية دي بجد على GitHub</label>
+            </div>
+            <p class="hint">التنفيذ بجد محتاج مفتاح GitHub محدود محفوظ على الخادم (GITHUB_TOKEN) + المشروع يكون في قائمة المسموح (GITHUB_WRITE_REPOS) + تلغي المعاينة + تأكد بنفسك كل مرة. من غير كده العملية بتترفض وهنوريك السبب.</p>
+          </div>
+          
+          <div data-pane="media" class="pane hidden stack-pane">
+            <h3>١) صورة: شوفها أو اقرأ النص اللي فيها</h3>
+            <label class="field grow"><span>اختار صورة (PNG أو JPEG أو WebP، لحد 4MB)</span>
+              <input id="mediaImageInput" type="file" accept="image/png,image/jpeg,image/webp">
+            </label>
+            <div id="mediaImagePreview" class="image-preview hidden"></div>
+            <label class="field grow"><span>عايز تعرف إيه عن الصورة؟</span>
+              <textarea id="mediaImageQuestion" rows="2" placeholder="مثال: اشرح الصورة، أو اقرأ النص اللي فيها"></textarea>
+            </label>
+            <label class="field"><span>اعمل إيه بالصورة؟</span>
+              <select id="mediaImageMode">
+                <option value="describe">اشرح الصورة وجاوب على سؤالي</option>
+                <option value="ocr">اقرأ النص المكتوب فيها (OCR يعني استخراج النص من الصورة)</option>
+              </select>
+            </label>
+            <button id="analyzeImageBtn" class="btn primary big-btn" type="button">حلّل الصورة</button>
+            <p class="hint">التحليل بمفتاحك الشخصي عند شركة الذكاء اللي اخترتها، وأحسن طريق Gemini. مفيش محرك قراءة نص محلي هنا، فمش هندّعي إنه موجود. الصورة بتتبعت للشركة ومش بتتحفظ على خادم خادمي.</p>
+
+            <h3>٢) ارسم صورة جديدة</h3>
+            <div class="row">
+              <label class="field"><span>الشركة</span>
+                <select id="imageGenProvider">
+                  <option value="gemini">Google Gemini</option>
+                  <option value="together">Together AI</option>
+                </select>
+              </label>
+              <label class="field grow"><span>اسم موديل الرسم (سيبه فاضي وهنختار الافتراضي)</span>
+                <input id="imageGenModel" type="text" dir="ltr" placeholder="gemini-2.5-flash-image">
+              </label>
+            </div>
+            <label class="field grow"><span>اوصف الصورة اللي عايزها</span>
+              <textarea id="imageGenPrompt" rows="2" placeholder="مثال: قطة صغيرة قاعدة جنب شباك وقت الغروب، رسم هادي"></textarea>
+            </label>
+            <button id="generateImageBtn" class="btn primary big-btn" type="button">ارسم الصورة</button>
+            <div id="generatedImageBox" class="image-preview hidden"></div>
+            <p class="hint">رسم الصور بيستهلك من حد حسابك عند الشركة وممكن يكون مدفوعًا عندها حسب حسابك. مش بنوعد إنه مجاني بلا حدود؛ لو الشركة طلبت دفع وقّف.</p>
+
+            <h3>٣) صوت: فرّغ ريكورد أو ملف صوت لنص</h3>
+            <label class="field grow"><span>اختار ملف صوت (WAV أو MP3 أو OGG أو WebM أو M4A أو FLAC، لحد 10MB و10 دقايق)</span>
+              <input id="mediaAudioInput" type="file" accept="audio/*,.wav,.mp3,.ogg,.webm,.m4a,.flac">
+            </label>
+            <audio id="mediaAudioPreview" class="media-player hidden" controls></audio>
+            <label class="field"><span>لغة الكلام</span>
+              <select id="mediaAudioLang">
+                <option value="ar">عربي</option>
+                <option value="en">English</option>
+                <option value="">مش عارف، اكتشفها</option>
+              </select>
+            </label>
+            <button id="transcribeAudioBtn" class="btn primary big-btn" type="button">فرّغ الصوت لنص</button>
+            <p class="hint">التفريغ بمفتاح Groq بتاعك (Whisper يعني موديل بيحوّل الكلام لنص). أو سجّل من زر الريكورد الكبير تحت جنب مكان الكتابة، ولو متصفحك بيدعم التعرف على الكلام هنحاول نفرّغ منه كمان. الصوت مش بيتحفظ على خادم خادمي.</p>
+
+            <h3>٤) فيديو: حلّل لقطات منه</h3>
+            <label class="field grow"><span>اختار فيديو من جهازك (بيفضل على جهازك، وهناخد منه لقطات بس)</span>
+              <input id="mediaVideoInput" type="file" accept="video/*">
+            </label>
+            <video id="mediaVideoPreview" class="media-player hidden" controls playsinline></video>
+            <p id="mediaVideoInfo" class="hint"></p>
+            <div class="row">
+              <label class="field"><span>عدد اللقطات</span>
+                <select id="mediaVideoFrames"><option value="3">3 لقطات</option><option value="5" selected>5 لقطات</option><option value="8">8 لقطات</option></select>
+              </label>
+              <label class="field grow"><span>عايز تعرف إيه عن الفيديو؟</span>
+                <input id="mediaVideoQuestion" type="text" placeholder="مثال: إيه اللي بيحصل في اللقطات دي؟">
+              </label>
+            </div>
+            <div id="mediaVideoThumbs" class="thumb-strip"></div>
+            <button id="analyzeVideoBtn" class="btn primary big-btn" type="button">خد لقطات وحلّلها</button>
+            <p class="hint">ده تحليل لقطات ثابتة من الفيديو بمفتاحك، مش فهم للفيديو كله ولا لصوته. لو في كلام مهم، فرّغ الصوت لوحده.</p>
+          </div>
+
+          <div data-pane="translate" class="pane hidden stack-pane">
+            <label class="field grow"><span>النص اللي عايز تترجمه (لحد 4000 حرف)</span>
+              <textarea id="translateText" rows="4" placeholder="اكتب هنا…"></textarea>
+            </label>
+            <div class="row">
+              <label class="field"><span>من لغة للغة</span>
+                <select id="translateDir">
+                  <option value="ar-en">من عربي لإنجليزي</option>
+                  <option value="en-ar">من إنجليزي لعربي مصري</option>
+                </select>
+              </label>
+              <label class="field"><span>طريقة الترجمة</span>
+                <select id="translateMode">
+                  <option value="free">مجانية محدودة (MyMemory)</option>
+                  <option value="byok">بمفتاحي الشخصي (جودة أحسن غالبًا)</option>
+                </select>
+              </label>
+            </div>
+            <p class="hint">المجانية المحدودة حوالي 5000 حرف في اليوم من غير حساب وجودتها بتختلف. الترجمة بمفتاحك بتستهلك من حد حسابك عند الشركة.</p>
+          </div>
+
+          <div data-pane="sources" class="pane hidden stack-pane">
+            <h3>القرآن والتفسير (Quran.com)</h3>
+            <label class="field grow"><span>اكتب رقم آية زي 2:255، أو رقم سورة، أو كلمة للبحث</span>
+              <input id="quranQuery" type="text" placeholder="2:255">
+            </label>
+            <label class="field"><span>التفسير اللي يظهر مع الآية</span>
+              <select id="quranTafsir">
+                <option value="">أول تفسيرين متاحين من القائمة</option>
+                <option value="ibn-kathir">تفسير ابن كثير</option>
+                <option value="tabari">تفسير الطبري</option>
+                <option value="qurtubi">تفسير القرطبي</option>
+                <option value="saadi">تفسير السعدي</option>
+                <option value="muyassar">التفسير الميسر</option>
+              </select>
+            </label>
+            <button id="quranBtn" class="btn primary big-btn" type="button">هات الآية والتفسير</button>
+            <p class="hint">من API رسمي لو صاحب النشر ظبط بيانات Quran Foundation على الخادم. لو مش متظبط، هنديك روابط بحث من المصادر نفسها ونقول كده صراحة.</p>
+
+            <h3>الحديث (Sunnah.com)</h3>
+            <div class="row">
+              <label class="field"><span>الكتاب</span>
+                <select id="sunnahCollection">
+                  <option value="bukhari">صحيح البخاري</option>
+                  <option value="muslim">صحيح مسلم</option>
+                  <option value="nasai">سنن النسائي</option>
+                  <option value="abudawud">سنن أبي داود</option>
+                  <option value="tirmidhi">جامع الترمذي</option>
+                  <option value="ibnmajah">سنن ابن ماجه</option>
+                  <option value="malik">موطأ مالك</option>
+                  <option value="riyadussalihin">رياض الصالحين</option>
+                </select>
+              </label>
+              <label class="field"><span>رقم الحديث</span>
+                <input id="sunnahNumber" type="number" min="1" dir="ltr" placeholder="1">
+              </label>
+            </div>
+            <button id="sunnahBtn" class="btn primary big-btn" type="button">هات الحديث</button>
+            <p class="hint">من API رسمي لو صاحب النشر حط مفتاح Sunnah.com على الخادم. البحث بنص حر من رابط المصدر، ومش بنكشط المواقع. إسلام ويب روابط بحث بس.</p>
+
+            <h3>اشرح نص فصيح قديم بالمصري</h3>
+            <label class="field grow"><span>الصق النص هنا</span>
+              <textarea id="explainText" rows="4" placeholder="الصق النص الفصيح…"></textarea>
+            </label>
+            <div class="row">
+              <label class="field grow"><span>المصدر (اسم الكتاب أو المؤلف، اختياري)</span>
+                <input id="explainSource" type="text" placeholder="مثال: تفسير الطبري">
+              </label>
+              <label class="field grow"><span>رابط المصدر (اختياري)</span>
+                <input id="explainUrl" type="url" dir="ltr" placeholder="https://…">
+              </label>
+            </div>
+            <button id="explainBtn" class="btn primary big-btn" type="button">اشرح بالمصري البسيط</button>
+            <p class="hint">الشرح بمفتاحك الشخصي. من غير مفتاح هنعرض النص ومصدره بس، ومش هنخترع معنى.</p>
+          </div>
+
+          <div data-pane="quick" class="pane hidden stack-pane">
+            <p class="hint">أدوات سريعة بتشتغل على جهازك بس، من غير مفتاح ومن غير ما تبعت حاجة لحد.</p>
+            <h3>حاسبة</h3>
+            <div class="row">
+              <label class="field grow"><span>اكتب العملية، مثال: (12 + 8) * 3</span>
+                <input id="calcInput" type="text" dir="ltr" inputmode="decimal" placeholder="(12 + 8) * 3">
+              </label>
+              <button id="calcBtn" class="btn primary" type="button">احسب</button>
+            </div>
+            <p id="calcResult" class="quick-result" role="status"></p>
+            <h3>تحويل وحدات</h3>
+            <div class="row">
+              <label class="field"><span>النوع</span>
+                <select id="unitCategory">
+                  <option value="length">طول</option><option value="mass">وزن</option>
+                  <option value="volume">حجم</option><option value="data">بيانات</option>
+                  <option value="time">وقت</option><option value="temperature">حرارة</option>
+                </select>
+              </label>
+              <label class="field"><span>الرقم</span><input id="unitValue" type="number" dir="ltr" step="any" value="1"></label>
+              <label class="field"><span>من</span><select id="unitFrom"></select></label>
+              <label class="field"><span>إلى</span><select id="unitTo"></select></label>
+              <button id="unitBtn" class="btn primary" type="button">حوّل</button>
+            </div>
+            <p id="unitResult" class="quick-result" role="status"></p>
+            <h3>عدّ الكلمات</h3>
+            <label class="field grow"><span>الصق النص هنا</span>
+              <textarea id="wordCountInput" rows="4" placeholder="الصق أي نص وهنعد كلماته وحروفه"></textarea>
+            </label>
+            <button id="wordCountBtn" class="btn primary" type="button">عدّ</button>
+            <p id="wordCountResult" class="quick-result" role="status"></p>
+            <h3>اعمل كلمة سر قوية</h3>
+            <div class="row">
+              <label class="field"><span>عدد الحروف (12 لحد 64)</span>
+                <input id="passwordLength" type="number" min="12" max="64" value="20">
+              </label>
+              <label class="check-line"><input id="passwordSymbols" type="checkbox" checked> فيها رموز زي ! و @</label>
+              <button id="passwordBtn" class="btn primary" type="button">اعمل كلمة سر</button>
+              <button id="passwordCopyBtn" class="btn secondary" type="button">انسخها</button>
+            </div>
+            <label class="field grow"><span>كلمة السر الجديدة (احفظها في مكان أمين، ومش هتتحفظ هنا)</span>
+              <input id="passwordResult" type="text" dir="ltr" readonly autocomplete="off">
+            </label>
+          </div>
+
+          <div data-pane="data" class="pane hidden stack-pane">
+            <h3>تحليل بيانات من ملفك (على الخادم محليًا، من غير موديل)</h3>
+            <p class="hint">اختار ملف CSV أو XLSX. هنحسب إحصاءات بسيطة ونرسم رسم أعمدة أو خط آمن. في XLSX بنقرأ القيم المخزنة بس ومش بنحسب الصيغ.</p>
+            <label class="field grow"><span>ملف البيانات</span><input id="dataFileInput" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+            <label class="field"><span>نوع الرسم</span>
+              <select id="dataChartType"><option value="bar">أعمدة</option><option value="line">خط</option></select>
+            </label>
+            <div class="row">
+              <button id="analyzeDataBtn" class="btn primary" type="button">حلّل البيانات وارسم</button>
+              <button id="downloadChartBtn" class="btn secondary" type="button" disabled>نزّل الرسم SVG</button>
+            </div>
+            <div id="dataAnalysisResult" class="data-result"></div>
+          </div>
+
+          <button id="runToolBtn" class="btn primary" type="submit">تنفيذ الأداة</button>
+        </form>
+        <p id="toolHint" class="hint">بحث متوازٍ من OpenAlex وCrossref وarXiv وPubMed وSemantic Scholar، مع روابط وإزالة تكرار. قد تفشل بعض المصادر فتظهر كخطأ صريح.</p>
+      </section>
+
+      <form id="composer" class="composer card" aria-label="شريط الكتابة">
+        <div id="attachmentInfo" class="attachment-info hidden"></div>
+        <div id="imagePreview" class="image-preview hidden"></div>
+        <section id="recordPanel" class="record-panel hidden" aria-label="الريكورد">
+          <p id="recordStatus" class="record-status" role="status">دوس زر الريكورد الكبير عشان تسجّل صوتك.</p>
+          <p class="hint">لو المتصفح طلب إذن الميكروفون، دوس «سماح» عشان نعرف نسجّل. لو رفضت أو الإذن اتقفل، افتح إعدادات الموقع في المتصفح واسمح بالميكروفون، أو ارفع ملف صوت من زر المشبك. صوتك مش بيتحفظ على خادم خادمي.</p>
+          <audio id="recordPreview" class="media-player hidden" controls></audio>
+          <div class="record-actions">
+            <button id="recordStopBtn" class="btn danger big-btn hidden" type="button">⏹ إيقاف</button>
+            <button id="recordSendBtn" class="btn primary big-btn hidden" type="button">إرسال الريكورد</button>
+            <button id="recordCancelBtn" class="btn secondary big-btn hidden" type="button">إلغاء</button>
+          </div>
+          <p class="hint">اسمع الريكورد قبل ما تبعته من مشغّل الصوت اللي فوق. بعد الإرسال هنفرّغه لنص ونعرضه لك، ولو التفريغ فشل الريكورد هيفضل هنا ومش هيضيع.</p>
+        </section>
+        <div class="composer-extra-actions">
+          <button id="compareBtn" class="btn secondary" type="button">قارن بين موديلين</button>
+          <button id="reviewBtn" class="btn secondary" type="button">راجع الرد</button>
+          <button id="stopStreamBtn" class="btn danger hidden" type="button">إيقاف الرد</button>
+          <span class="hint">المقارنة بتسأل شركتك الأساسية والبديلة مع بعض وبتستهلك من حد الشركتين. المراجعة بتراجع آخر رد بمفتاحك.</span>
+        </div>
+        <div class="composer-bar">
+          <label class="btn secondary file-label composer-icon-btn" title="ابعت ملف أو صورة أو صوت أو فيديو">
+            <span aria-hidden="true">📎</span><span>ملفات</span>
+            <input id="fileInput" type="file" hidden
+              accept=".txt,.md,.csv,.json,.xml,.pdf,.docx,.xlsx,.pptx,text/plain,text/markdown,text/csv,application/json,application/xml,application/pdf,image/*,audio/*,video/*">
+          </label>
+          <button id="recordBtn" class="btn secondary composer-icon-btn record-main-btn" type="button" aria-label="سجّل ريكورد بصوتك">
+            <span aria-hidden="true">🎙</span><span>ريكورد</span>
+          </button>
+          <label class="sr-only" for="messageInput">رسالتك</label>
+          <textarea id="messageInput" rows="2" placeholder="اكتب رسالتك هنا بالعربي أو الإنجليزية…"></textarea>
+          <button id="sendBtn" class="btn primary composer-send-btn" type="submit" aria-label="إرسال الرسالة">إرسال ➤</button>
+        </div>
+        <span class="hint">المشبك للملفات والصور والصوت والفيديو · الريكورد لتسجيل صوتك · نصي حتى 512KB · PDF/Office حتى 6MB · صورة للتحليل بمفتاحك حتى 4MB</span>
+      </form>
+    </main>
+  </div>
+
+  <dialog id="settingsDialog" class="settings">
+    <form method="dialog" class="settings-inner">
+      <div class="settings-head">
+        <h2>الإعدادات ومفتاحك الشخصي (BYOK)</h2>
+        <button class="icon-btn" value="close" aria-label="إغلاق">✕</button>
+      </div>
+      <label class="field"><span>الشركة (المزود يعني الشركة اللي الذكاء بتاعها هيرد عليك)</span>
+        <select id="providerSelect">
+          <option value="gemini">Google Gemini</option>
+          <option value="groq">Groq</option>
+          <option value="mistral">Mistral</option>
+          <option value="openrouter">OpenRouter</option>
+          <option value="together">Together AI</option>
+        </select>
+      </label>
+      <label class="field"><span>الموديل (اسم عقل الذكاء؛ اخترنا أقوى المتاح مجانًا بحسب معرفتنا، والتوفر ممكن يتغير وتقدر تغيّره)</span>
+        <input id="modelInput" type="text" dir="ltr" list="modelSuggestions">
+        <datalist id="modelSuggestions"></datalist>
+      </label>
+      <label class="field"><span>مفتاحك الشخصي (API Key يعني كلمة سر صغيرة من موقع الشركة)</span>
+        <input id="apiKeyInput" type="password" dir="ltr" autocomplete="off" placeholder="بيقعد في جلسة متصفحك بس">
+      </label>
+      <p class="hint">المفتاح مش بيتحفظ على الخادم ولا في السجلات. بيتبعت لخادم التطبيق ده عشان يوصّله للشركة اللي اخترتها بس، وبيتمسح لما تقفل الجلسة. ما تبعتش مفتاحك لحد.</p>
+      <div class="row">
+        <button id="clearKeyBtn" class="btn danger" type="button">امسح المفتاح من هنا</button>
+      </div>
+      <label class="field"><span>وضع الرد</span>
+        <select id="responseModeSelect">
+          <option value="concise">مختصر — الخلاصة على طول</option>
+          <option value="detailed">مفصل — شرح منظم</option>
+          <option value="study">دراسة — خطوة خطوة ومثال ومراجعة</option>
+          <option value="long">كتابة وتحليل طويل — عناوين وأدلة وخلاصة</option>
+        </select>
+      </label>
+      <label class="field"><span>قالب الوكيل (طريقة الرد، مش تخصص مهني مرخص)</span>
+        <select id="agentTemplateSelect">
+          <option value="general">مساعد عام — في كل حاجة</option>
+          <option value="researcher">باحث — مصادر وتعارض ومعلومات ناقصة</option>
+          <option value="teacher">مدرس — شرح بسيط ومثال ومراجعة</option>
+          <option value="writer">كاتب — نص واضح ومناسب لهدفك</option>
+          <option value="planner">مخطط — خطوات وأولويات ومخاطر</option>
+          <option value="programmer">مبرمج — شرح وكود وتجربة وإصلاح</option>
+          <option value="decision">مستشار قرارات — مزايا وعيوب وترشيح مشروط</option>
+        </select>
+      </label>
+      <p class="hint">القالب بيغيّر أسلوب الرد بس. في الطب والقانون والمال والدين والهندسة الخطرة، خادمي هيديك معلومة عامة ويقولك إمتى لازم متخصص مرخص أو مصدر رسمي.</p>
+      <label class="check-line"><input id="easyModeToggle" type="checkbox"> الوضع السهل: كلام وأزرار أكبر وشاشة أقل زحمة. مناسب لكبار السن أو أول مرة موبايل، وبيتحفظ في إعداداتك وحسابك لو مسجل.</label>
+      <label class="check-line"><input id="streamingToggle" type="checkbox" checked> الرد يظهر تدريجيًا جزء جزء وهو بيتكتب (Streaming). لو الشركة رجّعت الرد كامل مرة واحدة هنعرضه زي ما وصل ونقولك. تقدر توقف الرد من زر «إيقاف الرد».</label>
+      <label class="check-line"><input id="crossMemoryToggle" type="checkbox" checked> التذكر عبر المحادثات: خادمي يدور في محادثاتك القديمة على مقتطفات قريبة من سؤالك ويوريك إنها من محادثة سابقة. للمسجلين من حسابهم بس، وللزائر من محادثات جهازه بس. تقدر تقفله هنا وتمسح ذاكرتك المحفوظة من «حسابي».</label>
+      <label class="check-line"><input id="voiceModeToggle" type="checkbox"> الوضع الصوتي: بعد ما أبعت ريكورد، خادمي يفرّغه ويرد وينطق الرد لوحده. دي مش مكالمة حية؛ دوس إيقاف النطق في أي وقت.</label>
+      <div class="row"><button id="stopSpeechBtn" class="btn secondary" type="button">إيقاف النطق</button></div>
+      <h3>شركة بديلة من اختيارك (اختياري)</h3>
+      <p class="hint">لو شركتك الأساسية وقفت مؤقتًا (حد استخدام أو عطل)، خادمي هيجرّب شركتك البديلة مرة واحدة بمفتاحك ويقولك إنه عمل كده. لازم تكون شركة مختلفة وحسابك انت؛ مفيش تبديل حسابات ولا مفاتيح مشتركة.</p>
+      <label class="field"><span>الشركة البديلة</span>
+        <select id="fallbackProviderSelect">
+          <option value="">مفيش بديلة</option>
+          <option value="gemini">Google Gemini</option>
+          <option value="groq">Groq</option>
+          <option value="mistral">Mistral</option>
+          <option value="openrouter">OpenRouter</option>
+          <option value="together">Together AI</option>
+        </select>
+      </label>
+      <label class="field"><span>موديل الشركة البديلة</span><input id="fallbackModelInput" type="text" dir="ltr"></label>
+      <label class="field"><span>مفتاح الشركة البديلة (في جلسة متصفحك بس، أو احفظه مشفر من حسابي)</span><input id="fallbackKeyInput" type="password" dir="ltr" autocomplete="off"></label>
+      <label class="field"><span>لغتك المفضلة</span>
+        <select id="languageSelect">
+          <option value="ar-EG">مصري</option>
+          <option value="ar">عربي فصحى</option>
+          <option value="en">English</option>
+        </select>
+      </label>
+      <label class="field"><span>صوت القراءة (النطق)</span>
+        <select id="voiceSelect"><option value="">الصوت الافتراضي في متصفحك</option></select>
+      </label>
+      <label class="field"><span>سرعة القراءة: <b id="voiceRateLabel">عادية</b></span>
+        <input id="voiceRate" type="range" min="0.6" max="1.6" step="0.1" value="1">
+      </label>
+      <button id="voiceTryBtn" class="btn secondary" type="button">جرّب الصوت</button>
+      <label class="field"><span>شكل الشاشة</span>
+        <select id="themeSelect">
+          <option value="auto">حسب جهازي</option>
+          <option value="light">نهاري (فاتح)</option>
+          <option value="dark">ليلي (غامق)</option>
+        </select>
+      </label>
+      <label class="field"><span>حجم الكلام</span>
+        <select id="fontSizeSelect">
+          <option value="0.95">أصغر شوية</option>
+          <option value="1">عادي</option>
+          <option value="1.12">كبير</option>
+          <option value="1.25">كبير قوي</option>
+        </select>
+      </label>
+      <p class="hint">اختصارات لوحة المفاتيح: Ctrl+Enter للإرسال، Ctrl+K للبحث في المحادثات، Ctrl+Shift+N لمحادثة جديدة، وEsc لقفل القائمة الجانبية.</p>
+      <label class="field"><span>معلومات عنك (هنفتكرها في كل رسالة)</span>
+        <textarea id="profileInput" rows="6" placeholder="مثال: اسمي مصطفى، أفضّل الرد بالمصري المختصر مع مصادر، شغلي…"></textarea>
+      </label>
+      <p class="hint">لو انت زائر، المعلومات دي على الجهاز ده بس. لو سجلت دخولك، بتتحفظ في حسابك على الخادم ومعزولة عن غيرك. حفظ المفتاح مشفر على الخادم اختياري من «حسابي».</p>
+      <div class="row end">
+        <button id="saveSettingsBtn" class="btn primary" type="button">احفظ</button>
+      </div>
+    </form>
+  </dialog>
+
+
+  <dialog id="accountDialog" class="settings account">
+    <div class="settings-inner">
+      <div class="settings-head">
+        <h2>حسابي في خادمي</h2>
+        <button id="accountCloseBtn" class="icon-btn" type="button" aria-label="إغلاق">✕</button>
+      </div>
+      <p id="accountStatus" class="hint" role="status">خطوة واحدة في كل مرة. أسرع دخول: حساب جوجل. أو اعمل حساب خادمي ببريد وكلمة سر لو حابب.</p>
+
+      <section id="guestView">
+        <a id="googleLoginBtn2" class="btn google-btn full" href="/api/auth/google/start">
+          <span class="google-g" aria-hidden="true">G</span> الدخول بحساب جوجل
+        </a>
+        <p id="googleHint2" class="hint">هتختار حساب جوجل بتاعك وترجع هنا على طول، من غير كلمة سر جديدة.</p>
+        <h3>١) أو اعمل حساب جديد بالبريد</h3>
+        <label class="field"><span>اسمك (اختياري)</span><input id="regName" type="text" autocomplete="name"></label>
+        <label class="field"><span>بريدك الإلكتروني</span><input id="regEmail" type="email" dir="ltr" autocomplete="email" placeholder="name@example.com"></label>
+        <label class="field"><span>اعمل كلمة سر طويلة (10 حروف أو أكتر)</span><input id="regPassword" type="password" autocomplete="new-password"></label>
+        <button id="registerBtn" class="btn primary full" type="button">اعمل حسابي</button>
+
+        <h3>٢) عندك حساب بالبريد؟ سجّل دخولك</h3>
+        <label class="field"><span>بريدك الإلكتروني</span><input id="loginEmail" type="email" dir="ltr" autocomplete="email"></label>
+        <label class="field"><span>كلمة السر</span><input id="loginPassword" type="password" autocomplete="current-password"></label>
+        <button id="loginBtn" class="btn primary full" type="button">سجّل دخولي</button>
+
+        <h3>نسيت كلمة السر؟</h3>
+        <p class="hint" id="resetHint">اكتب بريدك وهنبعت رابط تغيير كلمة السر لو خدمة البريد مفعلة على الخادم.</p>
+        <label class="field"><span>بريدك الإلكتروني</span><input id="forgotEmail" type="email" dir="ltr" autocomplete="email"></label>
+        <button id="forgotBtn" class="btn secondary full" type="button">ابعت رابط تغيير كلمة السر</button>
+        <label class="field"><span>الرابط وصلك؟ الصق الكود اللي فيه هنا (أو افتح الرابط نفسه)</span><input id="resetToken" type="text" dir="ltr" autocomplete="off"></label>
+        <label class="field"><span>كلمة السر الجديدة (10 حروف أو أكتر)</span><input id="resetPassword" type="password" autocomplete="new-password"></label>
+        <button id="resetBtn" class="btn secondary full" type="button">غيّر كلمة السر</button>
+      </section>
+
+      <section id="userView" class="hidden">
+        <p class="badge" id="whoAmI"></p>
+        <h3>الدخول بحساب جوجل</h3>
+        <p class="hint" id="googleLinkHint">اربط حساب جوجل عشان بعد كده تدخل بضغطة واحدة من غير كلمة سر.</p>
+        <a id="googleLinkBtn" class="btn google-btn full" href="/api/auth/google/start?link=1">
+          <span class="google-g" aria-hidden="true">G</span> اربط حساب جوجل
+        </a>
+        <h3>معلوماتي ولغتي</h3>
+        <label class="field"><span>اسمك</span><input id="accName" type="text" autocomplete="name"></label>
+        <label class="field"><span>معلومات عنك وشغلك وقواعدك (هنفتكرها في كل رسالة)</span><textarea id="accProfile" rows="4"></textarea></label>
+        <label class="field"><span>لغتك المفضلة</span>
+          <select id="accLanguage"><option value="ar-EG">مصري</option><option value="ar">عربي فصحى</option><option value="en">English</option></select>
+        </label>
+        <label class="field"><span>الشركة (المزود يعني الشركة اللي الذكاء بتاعها هيرد عليك)</span>
+          <select id="accProvider">
+            <option value="gemini">Google Gemini</option><option value="groq">Groq</option>
+            <option value="mistral">Mistral</option><option value="openrouter">OpenRouter</option>
+            <option value="together">Together AI</option>
+          </select>
+        </label>
+        <label class="field"><span>الموديل (عقل الذكاء؛ اخترنا أقوى المتاح مجانًا بحسب معرفتنا، والتوفر ممكن يتغير)</span><input id="accModel" type="text" dir="ltr"></label>
+        <button id="saveProfileBtn" class="btn primary full" type="button">احفظ معلوماتي</button>
+
+        <h3>مفتاحي الشخصي (BYOK)</h3>
+        <p class="hint" id="savedKeyHint">المفتاح كلمة سر صغيرة من موقع الشركة. تقدر تخليه في جلسة متصفحك بس من الإعدادات، أو تحفظه هنا مشفر على الخادم لو صاحب النشر مفعّل الحفظ المشفر.</p>
+        <label class="field"><span>الصق مفتاحك هنا عشان يتحفظ مشفر</span><input id="accApiKey" type="password" dir="ltr" autocomplete="off"></label>
+        <div class="row">
+          <button id="saveKeyBtn" class="btn primary" type="button">احفظه مشفر على الخادم</button>
+          <button id="deleteKeyBtn" class="btn danger" type="button">امسح المفتاح المحفوظ</button>
+        </div>
+
+        <h3>مفتاح الشركة البديلة المشفر (اختياري)</h3>
+        <p class="hint" id="savedFallbackHint">اختار الشركة البديلة وموديلها من الإعدادات الأول، وبعدين احفظ مفتاحها هنا مشفر لو حابب.</p>
+        <label class="field"><span>الصق مفتاح الشركة البديلة هنا</span><input id="accFallbackKey" type="password" dir="ltr" autocomplete="off"></label>
+        <div class="row">
+          <button id="saveFallbackKeyBtn" class="btn secondary" type="button">احفظ البديل مشفر</button>
+          <button id="deleteFallbackKeyBtn" class="btn danger" type="button">امسح البديل المحفوظ</button>
+        </div>
+
+        <h3>تذكيراتي وملخصي اليومي</h3>
+        <p class="hint">التنبيه بيظهر جوه خادمي، وإشعار المتصفح بيشتغل بس لو اديته إذن وخادمي مفتوح أو شغال في الخلفية عندك. مفيش إشعارات بعد قفل التطبيق تمامًا لسه. الملخص اليومي بيستخدم موضوعك ومكانك ومهامك اللي تكتبها ومصادر بحث متاحة، ومش بيقرأ بريدك أو تقويمك لأنهم مش مربوطين هنا.</p>
+        <label class="field"><span>نوع التذكير</span>
+          <select id="reminderKind"><option value="reminder">تذكير عادي</option><option value="daily-summary">ملخص يومي (أخبار وطقس ومهامي)</option></select>
+        </label>
+        <label class="field"><span>أفكّرك بإيه؟</span><input id="reminderTitle" type="text" placeholder="مثال: أكلم المحاسب أو ملخصي اليومي"></label>
+        <label class="field"><span>موضوع الملخص اليومي (لو اخترته)</span><input id="reminderTopic" type="text" placeholder="مثال: أخبار مصر والتعليم"></label>
+        <label class="field"><span>مكان الطقس (لو عايز طقس في الملخص)</span><input id="reminderLocation" type="text" placeholder="مثال: القاهرة"></label>
+        <label class="field"><span>مهامي اللي أكتبها بنفسي للملخص (اختياري)</span><textarea id="reminderNote" rows="2" placeholder="مثال: أكلم المحاسب، أراجع الدرس"></textarea></label>
+        <label class="field"><span>امتى؟</span><input id="reminderDue" type="datetime-local"></label>
+        <label class="field"><span>يتكرر؟</span>
+          <select id="reminderRepeat"><option value="none">مرة واحدة</option><option value="daily">كل يوم</option><option value="weekly">كل أسبوع</option></select>
+        </label>
+        <div class="row">
+          <button id="createReminderBtn" class="btn primary" type="button">اعمل التذكير</button>
+          <button id="reminderNotifyBtn" class="btn secondary" type="button">اسمح بإشعارات المتصفح</button>
+          <button id="dailySummaryNowBtn" class="btn secondary" type="button">اعمل الملخص دلوقتي</button>
+          <button id="dailySummaryBackgroundBtn" class="btn secondary" type="button">اعمل الملخص في الخلفية</button>
+        </div>
+        <ul id="reminderList" class="simple-list"></ul>
+
+        <h3>مشاريعي (مجلدات لتنظيم الشغل)</h3>
+        <label class="field"><span>اسم مشروع جديد</span><input id="projectName" type="text" placeholder="مثال: شغل المحل"></label>
+        <button id="createProjectBtn" class="btn secondary full" type="button">اعمل المشروع</button>
+        <ul id="projectList" class="simple-list"></ul>
+
+        <h3>ملفات مشاريعي (نص مستخرج)</h3>
+        <p class="hint">بنحفظ النص المستخرج من الملف بس، مش الملف الأصلي. تقدر تبحث فيه وتمسحه وتستخدمه سياق في المحادثة لما تطلب.</p>
+        <label class="field"><span>المشروع</span><select id="projectFileProject"></select></label>
+        <label class="field"><span>اسم الملف</span><input id="projectFileName" type="text" placeholder="مثال: ملخص الدرس"></label>
+        <label class="field"><span>النص المستخرج أو الصق النص هنا</span><textarea id="projectFileContent" rows="4"></textarea></label>
+        <button id="saveProjectFileBtn" class="btn secondary full" type="button">احفظ النص في المشروع</button>
+        <label class="field"><span>ابحث في معرفة مشاريعك (هنرتّب أقرب ملفات لبحثك ونوريك مقتطف ومصدره)</span><input id="projectFileSearch" type="search" placeholder="مثال: ميزانية المحل"></label>
+        <button id="projectKnowledgeSearchBtn" class="btn secondary full" type="button">دوّر في ملفات مشاريعي</button>
+        <ul id="projectKnowledgeResults" class="simple-list"></ul>
+        <ul id="projectFileList" class="simple-list"></ul>
+
+        <h3>حاجات عايز خادمي يفتكرها</h3>
+        <label class="field"><span>اكتب معلومة واحدة، مثال: أنا بشتغل محاسب وبفضل الرد القصير</span><textarea id="memoryText" rows="2"></textarea></label>
+        <button id="addMemoryBtn" class="btn secondary full" type="button">افتكر دي</button>
+        <label class="field"><span>ابحث في اللي فاكره عنك</span><input id="memorySearch" type="search"></label>
+        <button id="deleteAllMemoriesBtn" class="btn danger full" type="button">امسح كل ذاكرتي المحفوظة</button>
+        <ul id="memoryList" class="simple-list"></ul>
+
+        <h3>الكود الشخصي (اختياري)</h3>
+        <p class="hint">كود إضافي من اختيارك، بيتحفظ مجزأ ومش بيظهر تاني. هو مش بديل عن كلمة السر.</p>
+        <label class="field"><span>الكود الجديد (سيبه فاضي وامسح عشان تلغيه)</span><input id="personalCode" type="password" autocomplete="off"></label>
+        <label class="field"><span>كلمة سر حسابك للتأكيد</span><input id="personalCodePassword" type="password" autocomplete="current-password"></label>
+        <div class="row">
+          <button id="savePersonalCodeBtn" class="btn secondary" type="button">احفظ الكود</button>
+          <button id="verifyPersonalCodeBtn" class="btn secondary" type="button">اتأكد إن الكود صح</button>
+        </div>
+
+        <h3>بياناتي</h3>
+        <div class="row">
+          <button id="exportAccountBtn" class="btn secondary" type="button">نزّل كل بياناتي (JSON)</button>
+          <button id="logoutBtn" class="btn secondary" type="button">اخرج من حسابي</button>
+        </div>
+        <h3>مسح الحساب نهائيًا</h3>
+        <p class="hint">ده بيمسح حسابك ومحادثاتك ومشاريعك وذاكرتك من الخادم ده. مفيش رجوع.</p>
+        <label class="field" id="deletePasswordField"><span>كلمة سر حسابك</span><input id="deletePassword" type="password" autocomplete="current-password"></label>
+        <label class="field hidden" id="deleteEmailField"><span>حسابك داخل بجوجل ومالوش كلمة سر. اكتب بريد حسابك عشان تأكد المسح</span><input id="deleteEmailConfirm" type="email" dir="ltr" autocomplete="email"></label>
+        <label class="check-line"><input id="deleteConfirm" type="checkbox"> أنا متأكد، امسح حسابي وبياناتي نهائيًا</label>
+        <button id="deleteAccountBtn" class="btn danger full" type="button">امسح حسابي نهائيًا</button>
+      </section>
+    </div>
+  </dialog>
+
+  <script src="/quick-tools.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

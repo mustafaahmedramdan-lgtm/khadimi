@@ -1,0 +1,33 @@
+# Local/self-hosted deployment. Put real secrets in a local .env file
+# (never commit it) or in your hosting provider's secret settings.
+services:
+  khadimi:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "4173:4173"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "4173"
+      KHADIMI_DB_PATH: /data/khadimi.sqlite
+      # Set these in .env / hosting secrets when you have them:
+      # APP_BASE_URL: https://your-domain.example
+      # COOKIE_SECURE: "1"
+      # TRUST_PROXY: "1"   # only behind a proxy you control
+      # KHADIMI_SECRET: <strong random secret, hosting secrets only>
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - khadimi-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  khadimi-data:

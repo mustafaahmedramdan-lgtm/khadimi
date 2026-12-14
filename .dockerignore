@@ -1,0 +1,13 @@
+.git
+.env
+.env.*
+!.env.example
+data/
+backups/
+dist/
+node_modules/
+*.log
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.DS_Store

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>خادمي</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,sans-serif;background:#f3f7f6;color:#17312e;line-height:1.8}
+  main{max-width:680px;margin:auto;padding:22px 18px 44px} h1{font-size:42px;margin:8px 0 0;color:#075e55}
+  .card{background:#fff;border:1px solid #d7e5e1;border-radius:20px;padding:20px;margin:18px 0;box-shadow:0 4px 20px #0000000d}
+  label{font-weight:700;font-size:19px} input,textarea{width:100%;font-size:19px;padding:15px;border:2px solid #9dbdb6;border-radius:14px;margin:8px 0;background:#fff;color:#17312e}
+  input{direction:ltr;text-align:left} button{width:100%;border:0;border-radius:14px;padding:16px;font-size:20px;font-weight:800;background:#0b7a6e;color:#fff;margin-top:10px}
+  button.secondary{background:#e7f2ef;color:#075e55}.warn{background:#fff7df;border-color:#ecd28a}.small{font-size:16px;color:#49635e}.error{color:#a11;font-weight:700;min-height:30px}
+  .result{font-size:24px;font-weight:800;direction:ltr;text-align:right;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+  <h1>خادمي</h1>
+  <p style="font-size:20px">أهلًا بيك. التطبيق جاهز على موبايلك.</p>
+
+  <section class="card">
+    <h2>خطوة واحدة: حط لينك خادمي</h2>
+    <p>خادمي الكامل بيشتغل من سيرفر. لما يبقى عندك لينك خادمي بعد الاستضافة، الصقه هنا مرة واحدة، والتطبيق هيحفظه على موبايلك ويفتحه كل مرة.</p>
+    <label for="server">لينك سيرفر خادمي</label>
+    <input id="server" type="url" inputmode="url" autocomplete="url" placeholder="https://example.com">
+    <div id="error" class="error" role="alert"></div>
+    <button id="open" type="button">احفظ وافتح خادمي</button>
+    <button id="clear" class="secondary" type="button">امسح اللينك المحفوظ</button>
+    <p class="small">الأأمن لينك يبدأ بـ <b dir="ltr">https://</b>. اللينك اللي يبدأ بـ <b dir="ltr">http://</b> هنقبله بس لو السيرفر على نفس الشبكة المحلية أو نفس الجهاز، وخلي بالك إنه مش مشفر.</p>
+  </section>
+
+  <section class="card warn">
+    <h2>لسه مفيش لينك؟</h2>
+    <p>مفيش مشكلة. الصفحة دي شغالة من غير إنترنت، لكن المحادثة والبحث والملفات والذكاء محتاجين سيرفر خادمي ومفتاحك داخل خادمي نفسه. التطبيق ده مش بيخزن مفاتيح ذكاء جواه.</p>
+  </section>
+
+  <section class="card">
+    <h2>أدوات سريعة على الموبايل</h2>
+    <p class="small">دي أدوات بسيطة محلية، مش ذكاء اصطناعي.</p>
+    <label for="calc">حاسبة: اكتب عملية زي 12 + 8 × 3</label>
+    <input id="calc" inputmode="text" placeholder="12 + 8 * 3">
+    <button id="calcBtn" class="secondary" type="button">احسب</button>
+    <p id="calcResult" class="result" aria-live="polite"></p>
+    <label for="words">عدّ الكلمات والحروف</label>
+    <textarea id="words" rows="4" placeholder="اكتب أو الصق الكلام هنا"></textarea>
+    <button id="wordBtn" class="secondary" type="button">عدّ</button>
+    <p id="wordResult" aria-live="polite"></p>
+  </section>
+</main>
+<script>
+(function(){
+  "use strict";
+  var server=document.getElementById('server'), error=document.getElementById('error');
+  try { server.value = window.KhadimiAndroid ? KhadimiAndroid.getSavedServer() : ''; } catch(e) {}
+  document.getElementById('open').addEventListener('click',function(){
+    error.textContent='';
+    if(!window.KhadimiAndroid){error.textContent='افتح الصفحة دي من تطبيق خادمي.';return;}
+    var result=KhadimiAndroid.saveAndOpenServer(server.value);
+    if(result!=='OK') error.textContent=result;
+  });
+  document.getElementById('clear').addEventListener('click',function(){
+    if(window.KhadimiAndroid) KhadimiAndroid.clearSavedServer();
+    server.value=''; error.textContent='اتمسح اللينك المحفوظ.';
+  });
+
+  // Small recursive-descent calculator: numbers, + - * / % parentheses. No eval.
+  function calculate(text){
+    var s=String(text).replace(/[×xX]/g,'*').replace(/÷/g,'/').replace(/,/g,'.'), i=0;
+    function skip(){while(i<s.length&&/\s/.test(s[i]))i++;}
+    function expr(){var v=term();while(true){skip();if(s[i]==='+'){i++;v+=term();}else if(s[i]==='-'){i++;v-=term();}else return v;}}
+    function term(){var v=factor();while(true){skip();if(s[i]==='*'){i++;v*=factor();}else if(s[i]==='/'){i++;var d=factor();if(d===0)throw new Error('مينفعش نقسم على صفر.');v/=d;}else if(s[i]==='%'){i++;var m=factor();if(m===0)throw new Error('مينفعش نقسم على صفر.');v%=m;}else return v;}}
+    function factor(){skip();if(s[i]==='+'){i++;return factor();}if(s[i]==='-'){i++;return -factor();}
+      if(s[i]==='('){i++;var v=expr();skip();if(s[i]!==')')throw new Error('في قوس مش مقفول.');i++;return v;}
+      var start=i;while(i<s.length&&/[0-9.]/.test(s[i]))i++;
+      if(start===i)throw new Error('اكتب أرقام وعلامات بس، زي 12 + 8.');
+      var n=Number(s.slice(start,i));if(!isFinite(n))throw new Error('الرقم مش مظبوط.');return n;}
+    var value=expr();skip();if(i!==s.length)throw new Error('في علامة مش مفهومة. جرّب + أو - أو × أو ÷.');
+    if(!isFinite(value))throw new Error('النتيجة كبيرة أوي.');return value;
+  }
+  document.getElementById('calcBtn').addEventListener('click',function(){
+    var out=document.getElementById('calcResult');
+    try{var v=calculate(document.getElementById('calc').value);out.textContent=String(Math.round(v*1e10)/1e10);}
+    catch(e){out.textContent=e.message;}
+  });
+  document.getElementById('wordBtn').addEventListener('click',function(){
+    var text=document.getElementById('words').value.trim();
+    var words=text?text.split(/\s+/).length:0;
+    document.getElementById('wordResult').textContent='الكلمات: '+words+' — الحروف: '+text.length;
+  });
+})();
+</script>
+</body>
+</html>

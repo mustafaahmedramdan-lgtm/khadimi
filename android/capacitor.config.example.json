@@ -1,0 +1,1 @@
+{"appId":"com.example.khadimi","appName":"خادمي","note":"Example only. Khadimi still needs its HTTPS server for accounts/database/tools. Change appId and url to values you own.","server":{"cleartext":false,"url":"https://khadimi.example.com"},"webDir":"public"}

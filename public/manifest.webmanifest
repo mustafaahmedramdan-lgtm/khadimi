@@ -1,0 +1,21 @@
+{
+  "id": "/",
+  "name": "خادمي",
+  "short_name": "خادمي",
+  "description": "خادمي — مساعد عام في كل حاجة: محادثة عربية وحسابات ومهام وبحث موثق وملفات وصور وصوت وفيديو وترجمة ومصادر دينية موثقة بمفتاحك الشخصي",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f6f5",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

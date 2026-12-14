@@ -1,0 +1,29 @@
+# Example Render Blueprint. Plans, free tiers, and disk rules change:
+# check your own account before creating anything. Khadimi needs ONE
+# instance with a persistent disk because it uses local SQLite.
+services:
+  - type: web
+    name: khadimi
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    numInstances: 1
+    disk:
+      name: khadimi-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: KHADIMI_DB_PATH
+        value: /data/khadimi.sqlite
+      - key: COOKIE_SECURE
+        value: "1"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: APP_BASE_URL
+        sync: false
+      - key: KHADIMI_SECRET
+        sync: false
