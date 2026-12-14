@@ -17,7 +17,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP="$ROOT/android/app/src/main"
 BUILD="$ROOT/android/build"
-OUT="${1:-$ROOT/dist/khadimi-1.2.0.apk}"
+OUT="${1:-$ROOT/dist/khadimi-1.3.0.apk}"
 JAVA_HOME="${JAVA_HOME:?Set JAVA_HOME to JDK 17}"
 ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Set ANDROID_SDK_ROOT}}"
 BT="$ANDROID_SDK_ROOT/build-tools/35.0.0"
@@ -95,8 +95,8 @@ PY
   -A "$APP/assets" \
   --min-sdk-version 24 \
   --target-sdk-version 35 \
-  --version-code 120 \
-  --version-name 1.2.0 \
+  --version-code 130 \
+  --version-name 1.3.0 \
   "$BUILD/res.zip"
 
 find "$APP/java" "$BUILD/gen" -name '*.java' > "$BUILD/sources.txt"

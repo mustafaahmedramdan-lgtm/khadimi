@@ -1,5 +1,5 @@
 {
-  "description": "Khadimi (خادمي) 1.2.0 — general Arabic-first assistant: direct entry with Google sign-in or guest, RTL chat, accounts/memory/projects, BYOK, deep sourced research, model comparison, reply review, easy mode, daily summary, project knowledge search, agent templates, tasks, files, media, translation, religious sources, quick local tools",
+  "description": "Khadimi (خادمي) 1.3.0 — general Arabic-first assistant: direct entry with Google sign-in or guest, RTL chat, accounts/memory/projects, BYOK, deep sourced research, model comparison, reply review, easy mode, daily summary, project knowledge search, agent templates, tasks, files, media, translation, religious sources, quick local tools",
   "engines": {
     "node": ">=22.5"
   },
@@ -8,9 +8,9 @@
   "private": false,
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test test/smoke.test.mjs test/phase2.test.mjs test/phase3.test.mjs test/phase4.test.mjs test/phase5.test.mjs test/phase6.test.mjs test/phase7.test.mjs test/phase8.test.mjs",
+    "test": "node --test test/smoke.test.mjs test/phase2.test.mjs test/phase3.test.mjs test/phase4.test.mjs test/phase5.test.mjs test/phase6.test.mjs test/phase7.test.mjs test/phase8.test.mjs test/phase9.test.mjs",
     "backup": "node scripts/backup.mjs"
   },
   "type": "module",
-  "version": "1.2.0"
+  "version": "1.3.0"
 }

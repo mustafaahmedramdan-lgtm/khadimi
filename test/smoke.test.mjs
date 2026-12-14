@@ -31,7 +31,7 @@ test('health endpoint', async () => {
   const data = await res.json();
   assert.equal(data.ok, true);
   assert.equal(data.phase, 6);
-  assert.equal(data.version, '1.2.0');
+  assert.equal(data.version, '1.3.0');
   assert.ok(data.providers.includes('gemini'));
 });
 

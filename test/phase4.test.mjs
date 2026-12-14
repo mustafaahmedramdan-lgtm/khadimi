@@ -159,7 +159,7 @@ test('health reports phase 6 media and source configuration without secrets', as
   const res = await originalFetch(`${base}/api/health`);
   const data = await res.json();
   assert.equal(data.phase, 6);
-  assert.equal(data.version, '1.2.0');
+  assert.equal(data.version, '1.3.0');
   assert.deepEqual(data.media.imageGeneration, ['gemini', 'together']);
   assert.equal(data.religiousSources.quranFoundationConfigured, false);
   assert.equal(data.religiousSources.sunnahConfigured, false);

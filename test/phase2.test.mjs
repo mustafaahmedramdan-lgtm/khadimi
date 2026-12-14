@@ -388,7 +388,7 @@ test('health reports phase 6 capabilities', async () => {
   const res = await fetch(`${base}/api/health`);
   const data = await res.json();
   assert.equal(data.phase, 6);
-  assert.equal(data.version, '1.2.0');
+  assert.equal(data.version, '1.3.0');
   assert.deepEqual(data.fileImport, ['pdf', 'docx', 'xlsx', 'pptx']);
   assert.ok(data.fileExport.includes('docx'));
   assert.equal(typeof data.githubWriteConfigured, 'boolean');
@@ -399,7 +399,7 @@ test('index exposes task and github-write tabs and office export', async () => {
   assert.match(html, /مهمة متعددة الخطوات/);
   assert.match(html, /GitHub كتابة مضبوطة/);
   assert.match(html, /تصدير Word/);
-  assert.match(html, /نسخة 1\.2\.0/);
+  assert.match(html, /نسخة 1\.3\.0/);
 });
 
 test('beginner wizard: 3 simple steps, official key links, strongest-free presets', async () => {

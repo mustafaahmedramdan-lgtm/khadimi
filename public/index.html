@@ -21,7 +21,7 @@
       <img src="/icon.svg" alt="" width="34" height="34">
       <div>
         <strong>خادمي</strong>
-        <small>مساعدك العام في كل حاجة · نسخة 1.2.0</small>
+        <small>مساعدك العام · نسخة 1.3.0</small>
       </div>
     </div>
     <div class="top-actions">
@@ -34,8 +34,20 @@
     </div>
   </header>
 
+  <nav class="quickbar" aria-label="وصول سريع">
+    <button id="quickNewChatBtn" class="quick-btn" type="button">➕ محادثة جديدة</button>
+    <button id="quickChatsBtn" class="quick-btn" type="button">💬 محادثاتي ومشاريعي</button>
+    <button id="quickSearchBtn" class="quick-btn" type="button">🔎 ابحث في محادثاتي</button>
+    <button id="quickToolsBtn" class="quick-btn" type="button" aria-expanded="false">🧰 الأدوات</button>
+    <button id="quickPromptsBtn" class="quick-btn" type="button" aria-expanded="false">✨ أوامر جاهزة</button>
+    <button id="quickInstallBtn" class="quick-btn" type="button">📲 ثبّت التطبيق</button>
+    <button id="quickSettingsBtn" class="quick-btn" type="button">⚙️ الإعدادات</button>
+  </nav>
+  <div id="sidebarBackdrop" class="sidebar-backdrop hidden" aria-hidden="true"></div>
+
   <div class="layout">
     <aside id="sidebar" class="sidebar" aria-label="المحادثات">
+      <div class="sidebar-head"><strong>محادثاتي ومشاريعي</strong><button id="sidebarCloseBtn" class="icon-btn only-mobile" type="button" aria-label="اقفل المحادثات">✕</button></div>
       <button id="newChatBtn" class="btn primary full" type="button">+ محادثة جديدة</button>
       <label class="field">
         <span>المشروع (مجلد لتنظيم شغلك)</span>
@@ -70,15 +82,18 @@
 
     <main class="main">
       <section id="welcome" class="card welcome" aria-label="أهلًا بيك في خادمي">
+        <img class="welcome-icon" src="/icon.svg" alt="" width="72" height="72">
         <h1>أهلًا بيك في خادمي 👋</h1>
-        <p>مساعدك العام في كل حاجة. ادخل وابدأ اتكلم على طول.</p>
+        <p>مساعدك العام في كل حاجة. دوس زر واحد وابدأ اتكلم على طول، زي أي تطبيق محادثة.</p>
         <p id="authBanner" class="hint auth-banner hidden" role="status"></p>
         <a id="googleLoginBtn" class="btn google-btn full" href="/api/auth/google/start">
           <span class="google-g" aria-hidden="true">G</span> الدخول بحساب جوجل
         </a>
         <p id="googleHint" class="hint">هتختار حساب جوجل بتاعك، وبعدين ترجع هنا على طول. خادمي مش بياخد كلمة سر جوجل.</p>
-        <button id="guestStartBtn" class="btn secondary full" type="button">ابدأ كزائر</button>
+        <button id="guestStartBtn" class="btn primary full big-btn" type="button">ابدأ كزائر على طول</button>
         <p class="hint">كزائر، محادثاتك هتقعد على الجهاز ده بس. بالدخول، محادثاتك وذاكرتك ومشاريعك تتحفظ في حسابك وتشوفها من أي جهاز.</p>
+        <button id="welcomeInstallBtn" class="btn secondary full big-btn" type="button">📲 ثبّت خادمي على موبايلك</button>
+        <p class="hint">التثبيت بيحط أيقونة خادمي على شاشة موبايلك، فتفتحه بضغطة واحدة زي أي تطبيق. لو المتصفح ما عرضش التثبيت، هندلّك على الخطوة البسيطة.</p>
       </section>
 
       <section id="wizard" class="card wizard" aria-label="معالج البداية البسيط">
@@ -147,7 +162,7 @@
         <p class="hint">خادمي مساعد عام، مش متخصص في حاجة واحدة. جودة الإجابة تعتمد على الموديل والمفتاح اللي تختاره، وفي الصحة معلومة عامة بس من غير تشخيص.</p>
       </section>
 
-      <section id="promptLibrary" class="suggestions card" aria-label="مكتبة أوامر جاهزة">
+      <section id="promptLibrary" class="suggestions card hidden" aria-label="مكتبة أوامر جاهزة">
         <strong>مكتبة أوامر جاهزة بضغطة واحدة:</strong>
         <p class="hint">دوس أي أمر وهنملأ مكان الكتابة بقالب عربي بسيط. عدّله على مزاجك وبعدين دوس إرسال.</p>
         <div class="chips">
@@ -164,7 +179,7 @@
         </div>
       </section>
 
-      <section class="tools card" aria-label="الأدوات">
+      <section id="toolsSection" class="tools card hidden" aria-label="الأدوات">
         <div class="tabs" role="tablist">
           <button type="button" class="tab active" data-tool="academic">بحث أكاديمي</button>
           <button type="button" class="tab" data-tool="web">بحث ويب محدود</button>
@@ -571,10 +586,10 @@
             <span aria-hidden="true">🎙</span><span>ريكورد</span>
           </button>
           <label class="sr-only" for="messageInput">رسالتك</label>
-          <textarea id="messageInput" rows="2" placeholder="اكتب رسالتك هنا بالعربي أو الإنجليزية…"></textarea>
+          <textarea id="messageInput" rows="2" placeholder="اكتب هنا… أو سجّل ريكورد 🎙"></textarea>
           <button id="sendBtn" class="btn primary composer-send-btn" type="submit" aria-label="إرسال الرسالة">إرسال ➤</button>
         </div>
-        <span class="hint">المشبك للملفات والصور والصوت والفيديو · الريكورد لتسجيل صوتك · نصي حتى 512KB · PDF/Office حتى 6MB · صورة للتحليل بمفتاحك حتى 4MB</span>
+        <span class="hint composer-hint">📎 ملفات وصور وصوت وفيديو · 🎙 ريكورد بصوتك · إرسال لما تخلص كتابة</span>
       </form>
     </main>
   </div>

@@ -1,5 +1,5 @@
 'use strict';
-const CACHE = 'khadimi-1.2.0-v1';
+const CACHE = 'khadimi-1.3.0-v1';
 const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/quick-tools.js', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', (event) => {

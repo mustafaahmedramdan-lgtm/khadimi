@@ -132,7 +132,7 @@ test('unconfigured: explicit message, button state off, no fake login', async ()
   assert.equal(me.googleEnabled, false);
   assert.equal(me.user, null);
   const health = await (await fetch(`${unconfigured.base}/api/health`)).json();
-  assert.equal(health.version, '1.2.0');
+  assert.equal(health.version, '1.3.0');
   assert.equal(health.accounts.googleEnabled, false);
   assert.match(health.features.googleSignIn, /not-configured/);
   const startRes = await fetch(`${unconfigured.base}/api/auth/google/start`, { redirect: 'manual' });
@@ -294,7 +294,7 @@ test('welcome UI: Google or guest first, no server-link wording', () => {
   assert.match(html, /الدخول بحساب جوجل/);
   assert.match(html, /ابدأ كزائر/);
   assert.match(html, /href="\/api\/auth\/google\/start"/);
-  assert.match(html, /نسخة 1\.2\.0/);
+  assert.match(html, /نسخة 1\.3\.0/);
   const welcome = html.slice(html.indexOf('id="welcome"'), html.indexOf('id="wizard"'));
   assert.doesNotMatch(welcome, /سيرفر|لينك/);
   assert.match(appJs, /google-not-configured/);
@@ -313,9 +313,9 @@ test('APK: built-in server URL support, deep link, no visible link buttons', () 
   assert.match(activity, /client=app/);
   assert.match(manifest, /android:scheme="khadimi"/);
   assert.match(build, /KHADIMI_SERVER_URL/);
-  assert.match(build, /--version-code 120/);
-  assert.match(build, /--version-name 1\.2\.0/);
-  assert.match(build, /khadimi-1\.2\.0\.apk/);
+  assert.match(build, /--version-code 130/);
+  assert.match(build, /--version-name 1\.3\.0/);
+  assert.match(build, /khadimi-1\.3\.0\.apk/);
   // No secret-shaped values baked into the app or build script.
   assert.doesNotMatch(activity + build, /GOOGLE_CLIENT_SECRET|client_secret\s*=/);
 });

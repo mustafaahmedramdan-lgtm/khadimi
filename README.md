@@ -4,7 +4,7 @@
 دراسة وشغل وبيت وسفر وصحة عامة (معلومة عامة بلا تشخيص) وفلوس وكتابة وبرمجة
 وبحث وملفات وصور وصوت، ودين من مصادر موثقة عند الطلب. يفهم الفصحى والعامية
 المصرية والإنجليزية. جودة الذكاء تعتمد على الموديل والمفتاح اللي تختاره،
-ولا ندّعي إنه أذكى من أي منتج آخر. هذه **نسخة 1.2.0 المحلية
+ولا ندّعي إنه أذكى من أي منتج آخر. هذه **نسخة 1.3.0 المحلية
 (المراحل 1-6 + دخول مباشر)**: حزمة قابلة للتشغيل والاختبار وتجهيز النشر،
 وليست إطلاقًا عامًا بعد؛ اللينك العام ودخول جوجل الفعلي يحتاجان استضافة
 صاحب المشروع وضبط Google OAuth في حسابه. دليل مصطفى البسيط في
@@ -50,7 +50,11 @@ npm test
 
 بلا مفتاح تعمل الواجهة في وضع توضيحي صريح لا يخترع إجابات، وتبقى الأدوات متاحة.
 
-## ما يعمل في 1.2.0 (المراحل 1-6 + دخول مباشر)
+## ما يعمل في 1.3.0 (المراحل 1-6 + دخول مباشر + واجهة موبايل أبسط)
+
+- **جديد 1.3.0 — موبايل أبسط:** أول شاشة نظيفة بزر «ابدأ كزائر على طول»
+  وزر تثبيت واضح، شريط وصول سريع، أدوات ومكتبة أوامر بضغطة، مؤشر
+  تجهيز رد، وصندوق كتابة بيكبر مع الكتابة. بهوية خادمي الأصلية.
 
 - **جديد 1.2.0 — دخول مباشر:** أول شاشة «الدخول بحساب جوجل» أو «ابدأ
   كزائر» ثم المحادثة، بلا شاشة لينك سيرفر. دخول جوجل رسمي OAuth 2.0
@@ -209,7 +213,7 @@ general health information (no diagnosis), money, writing, programming,
 research, files, images and audio, and religion from documented sources on
 request. Arabic-first (Modern Standard Arabic, Egyptian dialect, English).
 Answer quality depends on the model and key you choose; no claim of being
-smarter than any other product. This is **local 1.2.0 (phases 1-6 +
+smarter than any other product. This is **local 1.3.0 (phases 1-6 +
 direct entry)**: a runnable, testable package with deployment preparation,
 not a public launch; the public link and live Google sign-in need the
 owner's hosting account and Google OAuth setup. See [`STATUS.md`](STATUS.md) for

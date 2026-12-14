@@ -83,7 +83,7 @@ async function newChat() {
     activeId = chat.id;
     saveChats(); render();
   }
-  $('sidebar').classList.remove('open');
+  closeSidebar();
   $('messageInput').focus();
 }
 function ensureChat() { if (!activeChat()) newChat(); return activeChat(); }
@@ -254,12 +254,13 @@ async function copyText(text, button) {
 }
 function renderMessages() {
   const box = $('messages');
+  document.body.classList.toggle('has-messages', Boolean(activeChat()?.messages?.length));
   box.innerHTML = '';
   const chat = activeChat();
   if (!chat || !chat.messages.length) {
     const div = document.createElement('div');
     div.className = 'empty';
-    div.innerHTML = '<strong>أهلًا يا مصطفى.</strong><p>أنا خادمي، مساعدك العام في كل حاجة: دراسة وشغل وبيت وسفر وفلوس وكتابة وبرمجة وبحث وملفات وصور وصوت، ودين من مصدر موثق لما تطلب. اكتب تحت، أو دوس المشبك للملفات والصور، أو زر الريكورد الكبير وسجّل صوتك، أو اختار اقتراح من اللي تحت. من غير مفتاحك الشخصي المحادثة في وضع توضيحي صريح ومش هنخترع إجابات.</p>';
+    div.innerHTML = '<strong>أهلًا بيك 👋 أنا خادمي.</strong><p>اكتب سؤالك تحت ودوس «إرسال»، أو سجّل ريكورد بصوتك، أو ابعت ملف أو صورة بالمشبك، أو اختار اقتراح جاهز من اللي تحت.</p><p>من غير مفتاحك الشخصي هنكون في وضع توضيحي صريح ومش هنخترع إجابات. تقدر تحط مفتاحك من «معالج البداية» فوق.</p>';
     box.appendChild(div);
     return;
   }
@@ -269,7 +270,7 @@ function renderMessages() {
     const meta = document.createElement('div');
     meta.className = 'meta';
     const who = document.createElement('span');
-    who.textContent = m.role === 'user' ? 'أنت' : 'الوكيل';
+    who.textContent = m.role === 'user' ? 'أنت' : 'خادمي';
     meta.appendChild(who);
     const actions = document.createElement('span');
     actions.className = 'msg-actions';
@@ -618,6 +619,17 @@ async function streamChat(payload, chat) {
     $('stopStreamBtn').classList.add('hidden');
   }
 }
+function showTyping() {
+  hideTyping();
+  const div = document.createElement('div');
+  div.id = 'typingIndicator';
+  div.className = 'msg assistant typing';
+  div.setAttribute('role', 'status');
+  div.innerHTML = '<span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span> خادمي بيجهّز الرد…';
+  $('messages').appendChild(div);
+  div.scrollIntoView({ behavior: 'smooth', block: 'end' });
+}
+function hideTyping() { $('typingIndicator')?.remove(); }
 async function sendMessage(event) {
   event.preventDefault();
   const input = $('messageInput');
@@ -633,6 +645,7 @@ async function sendMessage(event) {
     addMessage('user', `🖼 ${attachment.name}\n${question}`);
     const btn = $('sendBtn');
     btn.disabled = true; btn.textContent = 'جارٍ تحليل الصورة…';
+    showTyping();
     try {
       const { provider, model } = settings();
       const d = await api('/api/media/image', {
@@ -646,6 +659,7 @@ async function sendMessage(event) {
     } catch (e) {
       addMessage('assistant', `## ما عرفناش نحلّل الصورة\n\n${e.message}\n\nالصورة لسه مرفقة تحت، ما ضاعتش. صلّح السبب ودوس إرسال تاني، أو شيلها وكمّل كتابة.`);
     } finally {
+      hideTyping();
       btn.disabled = false; btn.textContent = 'إرسال ➤'; updateComposerReady();
     }
     return;
@@ -656,6 +670,7 @@ async function sendMessage(event) {
   const chat = activeChat();
   const btn = $('sendBtn');
   btn.disabled = true; btn.textContent = 'جارٍ الرد…';
+  showTyping();
   try {
     const payload = chatPayload(chat.messages.slice(-30).map((m) => ({ role: m.role, content: m.content })));
     if (settings().streaming) {
@@ -670,13 +685,15 @@ async function sendMessage(event) {
       showFallbackNote(data);
     }
   } catch (e) {
-    addMessage('assistant', `## تعذر الرد\n\n${e.message}\n\nلم تُخترع إجابة بديلة. تحقق من المزود والموديل والمفتاح وحدود حسابك عند المزود.`);
+    addMessage('assistant', `## معلش، الرد ما وصلش\n\n${e.message}\n\nما اخترعناش إجابة بديلة. جرّب تاني، ولو المشكلة فضلت راجع مفتاحك والموديل من «الإعدادات» أو «معالج البداية».`);
   } finally {
-    btn.disabled = false; btn.textContent = 'إرسال';
+    hideTyping();
+    btn.disabled = false; btn.textContent = 'إرسال ➤'; updateComposerReady();
   }
 }
 
 /* ---------------- Tools ---------------- */
+function showTools() { $('toolsSection')?.classList.remove('hidden'); $('quickToolsBtn')?.setAttribute('aria-expanded', 'true'); }
 function setTool(tool) {
   activeTool = tool;
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tool === tool));
@@ -2278,7 +2295,7 @@ $('searchChats').addEventListener('input', () => {
             chats = [chat, ...chats.filter((c) => c.id !== chat.id)];
             activeId = chat.id;
             $('sidebar').classList.remove('open');
-            render(); restoreDraft();
+            render(); restoreDraft(); closeSidebar();
           } catch (e) { alert(e.message); }
         });
         li.append(span, open);
@@ -2352,6 +2369,7 @@ $('downloadChartBtn').addEventListener('click', () => {
   if (lastChartSvg) download('khadimi-chart.svg', lastChartSvg, 'image/svg+xml;charset=utf-8');
 });
 $('deepResearchChip').addEventListener('click', () => {
+  showTools();
   setTool('task');
   $('taskTemplate').value = 'deep';
   $('taskTemplate').dispatchEvent(new Event('change'));
@@ -2371,7 +2389,27 @@ $('providerSelect').addEventListener('change', () => {
   refreshModelSuggestions();
   $('modelInput').value = MODEL_DEFAULTS[$('providerSelect').value][0];
 });
-$('menuBtn').addEventListener('click', () => $('sidebar').classList.toggle('open'));
+$('menuBtn').addEventListener('click', () => ($('sidebar').classList.contains('open') ? closeSidebar() : openSidebar()));
+$('sidebarCloseBtn')?.addEventListener('click', closeSidebar);
+$('sidebarBackdrop')?.addEventListener('click', closeSidebar);
+$('quickNewChatBtn')?.addEventListener('click', () => newChat());
+$('quickChatsBtn')?.addEventListener('click', () => openSidebar());
+$('quickSearchBtn')?.addEventListener('click', () => openSidebar(true));
+$('quickSettingsBtn')?.addEventListener('click', openSettings);
+$('quickToolsBtn')?.addEventListener('click', () => {
+  const section = $('toolsSection');
+  const show = section.classList.contains('hidden');
+  section.classList.toggle('hidden', !show);
+  $('quickToolsBtn').setAttribute('aria-expanded', String(show));
+  if (show) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+$('quickPromptsBtn')?.addEventListener('click', () => {
+  const section = $('promptLibrary');
+  const show = section.classList.contains('hidden');
+  section.classList.toggle('hidden', !show);
+  $('quickPromptsBtn').setAttribute('aria-expanded', String(show));
+  if (show) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
 $('messageInput').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('composer').requestSubmit();
 });
@@ -2385,7 +2423,7 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     newChat();
   } else if (e.key === 'Escape') {
-    $('sidebar').classList.remove('open');
+    closeSidebar();
   }
 });
 $('themeSelect').addEventListener('change', () => {
@@ -2422,12 +2460,20 @@ let deferredInstallPrompt = null;
 window.addEventListener('beforeinstallprompt', (event) => {
   event.preventDefault();
   deferredInstallPrompt = event;
+  for (const id of ['installBtn', 'welcomeInstallBtn', 'quickInstallBtn']) {
+    if ($(id)) $(id).textContent = '📲 ثبّت خادمي على موبايلك';
+  }
 });
 window.addEventListener('appinstalled', () => {
   deferredInstallPrompt = null;
-  $('installBtn').textContent = 'خادمي متثبت ✓';
+  for (const id of ['installBtn', 'welcomeInstallBtn', 'quickInstallBtn']) {
+    if ($(id)) $(id).textContent = 'خادمي متثبت ✓';
+  }
 });
-$('installBtn').addEventListener('click', async () => {
+if (window.matchMedia('(display-mode: standalone)').matches) {
+  for (const id of ['installBtn', 'welcomeInstallBtn', 'quickInstallBtn']) $(id)?.classList.add('hidden');
+}
+async function installApp() {
   if (window.matchMedia('(display-mode: standalone)').matches) {
     alert('خادمي مفتوح دلوقتي كتطبيق متثبت على جهازك. تمام كده.');
     return;
@@ -2442,7 +2488,10 @@ $('installBtn').addEventListener('click', async () => {
   alert(isIos
     ? 'عشان تثبّت خادمي على آيفون:\n1) دوس زر المشاركة تحت في Safari.\n2) اختار «إضافة إلى الشاشة الرئيسية».\n3) دوس «إضافة».\nلازم تكون فاتح لينك خادمي العام الآمن (HTTPS).'
     : 'عشان تثبّت خادمي:\n1) دوس النقط اللي فوق في المتصفح.\n2) اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».\n3) دوس «تثبيت».\nلازم تكون فاتح لينك خادمي العام الآمن (HTTPS).');
-});
+}
+for (const id of ['installBtn', 'welcomeInstallBtn', 'quickInstallBtn']) {
+  $(id)?.addEventListener('click', installApp);
+}
 
 /* ---------------- Phase 4: media, sources, record bar, TTS ---------------- */
 async function fileToBase64(file) {
@@ -2461,8 +2510,20 @@ function keyForProvider(providerId) {
   return settings().provider === providerId ? (sessionStorage.getItem(SS_KEY) || '') : '';
 }
 function updateComposerReady() {
-  const ready = Boolean($('messageInput').value.trim() || pendingAttachment);
+  const input = $('messageInput');
+  const ready = Boolean(input.value.trim() || pendingAttachment);
   $('sendBtn').classList.toggle('ready', ready);
+  input.style.height = 'auto';
+  input.style.height = `${Math.min(input.scrollHeight, 160)}px`;
+}
+function openSidebar(focusSearch = false) {
+  $('sidebar').classList.add('open');
+  $('sidebarBackdrop')?.classList.remove('hidden');
+  if (focusSearch) setTimeout(() => $('searchChats').focus(), 60);
+}
+function closeSidebar() {
+  $('sidebar').classList.remove('open');
+  $('sidebarBackdrop')?.classList.add('hidden');
 }
 function populateVoices() {
   const select = $('voiceSelect');
@@ -2950,6 +3011,7 @@ updateComposerReady();
 document.querySelectorAll('#suggestions .chip').forEach((chip) => {
   chip.addEventListener('click', () => {
     if (chip.dataset.toolTarget) {
+      showTools();
       setTool(chip.dataset.toolTarget);
       document.querySelector('.tools')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;

@@ -182,7 +182,7 @@ test('UI exposes 1.1.0 actions, easy mode, agent templates, daily summary, proje
   const app = fs.readFileSync(path.join(root, 'public/app.js'), 'utf8');
   const css = fs.readFileSync(path.join(root, 'public/styles.css'), 'utf8');
   for (const marker of [
-    'نسخة 1.2.0', 'id="easyModeBtn"', 'id="compareBtn"', 'قارن بين موديلين',
+    'نسخة 1.3.0', 'id="easyModeBtn"', 'id="compareBtn"', 'قارن بين موديلين',
     'id="reviewBtn"', 'راجع الرد', 'id="agentTemplateSelect"', 'id="easyModeToggle"',
     'value="deep"', 'بحث عميق موثق', 'id="deepUrls"', 'id="reminderKind"',
     'ملخص يومي', 'id="dailySummaryNowBtn"', 'id="projectKnowledgeSearchBtn"',
@@ -201,7 +201,7 @@ test('health reports 1.1.0 features without secrets', async () => {
   const res = await originalFetch(`${base}/api/health`);
   const data = await res.json();
   assert.equal(data.phase, 6);
-  assert.equal(data.version, '1.2.0');
+  assert.equal(data.version, '1.3.0');
   assert.match(data.features.deepResearch, /source-constrained/);
   assert.match(data.features.compareModels, /parallel/);
   assert.deepEqual(data.features.agentTemplates, Object.keys(AGENT_TEMPLATES));
